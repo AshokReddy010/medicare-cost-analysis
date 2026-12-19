@@ -302,6 +302,39 @@ def estimate(panel: Panel, reps: int = BOOTSTRAP) -> tuple[pd.DataFrame, pd.Data
     return estimate_wide(panel.brand, to_wide(panel.df), reps)
 
 
+SCHEMAS = {
+    "causal_event_study": [
+        ("e", "int"),
+        ("att", "double"),
+        ("n_treated", "double"),
+        ("lo", "double"),
+        ("hi", "double"),
+        ("brand", "string"),
+    ],
+    "causal_att_gt": [
+        ("g", "int"),
+        ("t", "int"),
+        ("e", "int"),
+        ("att", "double"),
+        ("n_treated", "bigint"),
+        ("n_control", "bigint"),
+        ("treated_base_mean", "double"),
+        ("brand", "string"),
+    ],
+}
+
+
+def _to_spark(spark: SparkSession, df: pd.DataFrame, schema: list[tuple[str, str]]) -> DataFrame:
+    """Plain Python rows with an explicit schema. Avoids the pandas → Arrow path, which fails on Databricks for
+    pandas' Arrow-backed string columns ("Cannot convert ChunkedArray to Array")."""
+    cast = {"int": int, "bigint": int, "double": float, "string": str}
+    rows = [
+        tuple(None if pd.isna(v) else cast[t](v) for v, (_, t) in zip(rec, schema, strict=True))
+        for rec in df[[c for c, _ in schema]].itertuples(index=False, name=None)
+    ]
+    return spark.createDataFrame(rows, ", ".join(f"{c} {t}" for c, t in schema))
+
+
 def run(spark: SparkSession, env: Env | None = None, reps: int = BOOTSTRAP) -> pd.DataFrame:
     import time
 
@@ -327,7 +360,7 @@ def run(spark: SparkSession, env: Env | None = None, reps: int = BOOTSTRAP) -> p
     gt_all = pd.concat(all_gt, ignore_index=True) if all_gt else pd.DataFrame()
     if not es_all.empty:
         for df, name in ((es_all, "causal_event_study"), (gt_all, "causal_att_gt")):
-            spark.createDataFrame(df).write.format("delta").mode("overwrite").option(
+            _to_spark(spark, df, SCHEMAS[name]).write.format("delta").mode("overwrite").option(
                 "overwriteSchema", "true"
             ).saveAsTable(env.table(g, name))
             spark.table(env.table(g, name)).coalesce(1).write.mode("overwrite").parquet(
