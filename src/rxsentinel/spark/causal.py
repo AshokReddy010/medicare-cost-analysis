@@ -132,21 +132,21 @@ def build_wide(spark: SparkSession, env: Env, brands: list[str], years: list[int
         .withColumn("g", F.coalesce(F.col("g"), F.lit(0)))
         .where((F.col("g") == 0) | ((F.col("g") >= first + 2) & (F.col("g") <= last)))
     )
-    wide = (
-        panel.groupBy("brand", "npi", "g", "specialty", "state")
-        .pivot("data_year", list[bool | float | int | str](years))
-        .agg(F.first("y"))
+    # baseline prescribing (first year), coarsened for matching
+    base = panel.where(F.col("data_year") == first).select(
+        "brand",
+        "npi",
+        F.when(F.col("y") == 0, "0")
+        .when(F.col("y") <= 0.01, "<=1%")
+        .when(F.col("y") <= 0.05, "1-5%")
+        .otherwise(">5%")
+        .alias("base_bin"),
     )
-    wide = wide.withColumn(
-        "base_bin",
-        F.when(F.col(str(first)) == 0, "0")
-        .when(F.col(str(first)) <= 0.01, "<=1%")
-        .when(F.col(str(first)) <= 0.05, "1-5%")
-        .otherwise(">5%"),
-    ).withColumn("stratum", F.concat_ws("|", "specialty", "state", "base_bin"))
+    panel = panel.join(base, ["brand", "npi"]).withColumn("stratum", F.concat_ws("|", "specialty", "state", "base_bin"))
+    units = panel.select("brand", "npi", "g").distinct()
     counts = {
         (r.brand, r.treated): r.n
-        for r in wide.groupBy("brand", (F.col("g") > 0).alias("treated"))
+        for r in units.groupBy("brand", (F.col("g") > 0).alias("treated"))
         .count()
         .withColumnRenamed("count", "n")
         .collect()
@@ -158,8 +158,25 @@ def build_wide(spark: SparkSession, env: Env, brands: list[str], years: list[int
             frac = min(1.0, cap / n) if n else 0.0
             cond = (F.col("brand") == b) & ((F.col("g") > 0) if treated else (F.col("g") == 0))
             keep = keep | (cond & ((F.abs(F.hash("npi", F.lit(seed))) % 1_000_000) < int(frac * 1_000_000)))
-    out = wide.where(keep).select("brand", "npi", "g", "stratum", *[F.col(str(y)).alias(f"y{y}") for y in years])
-    return out.toPandas()
+    # long format to the driver, reshaped with pandas: on Databricks (Spark Connect) the Spark pivot returned empty
+    # year columns, so the study silently estimated zeros
+    long = panel.where(keep).select(
+        "brand",
+        "npi",
+        F.col("data_year").cast("int").alias("data_year"),
+        F.col("y").cast("double").alias("y"),
+        F.col("g").cast("int").alias("g"),
+        "stratum",
+    )
+    pdf = pd.DataFrame(long.collect(), columns=["brand", "npi", "data_year", "y", "g", "stratum"])
+    if pdf.empty:
+        return pd.DataFrame(columns=["brand", "npi", "g", "stratum", *[f"y{y}" for y in years]])
+    wide = pdf.pivot_table(index=["brand", "npi", "g", "stratum"], columns="data_year", values="y").reset_index()
+    wide.columns = [f"y{c}" if isinstance(c, (int, np.integer)) else c for c in wide.columns]
+    missing = int(wide[[f"y{y}" for y in years]].isna().sum().sum())
+    if missing:
+        raise ValueError(f"payments study panel has {missing} missing outcome values; it must be balanced")
+    return wide
 
 
 def to_wide(pdf: pd.DataFrame) -> pd.DataFrame:
@@ -213,6 +230,8 @@ def _att(c: dict, tr_idx: np.ndarray | None = None, c_idx: np.ndarray | None = N
     b = c["base"]
     n_s = np.bincount(codes, minlength=len(c["share"]))
     w = np.where(n_s[codes] > 0, c["share"][codes] / np.maximum(n_s[codes], 1), 0.0)
+    if np.isnan(y_tr).any() or np.isnan(y_c).any():
+        raise ValueError("missing outcome values in the payments study panel")
     d_tr = (y_tr - y_tr[:, [b]]).mean(axis=0)
     d_c = ((y_c - y_c[:, [b]]) * w[:, None]).sum(axis=0) / max(w.sum(), 1e-12)
     return d_tr - d_c
