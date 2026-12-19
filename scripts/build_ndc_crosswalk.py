@@ -75,11 +75,42 @@ def atc_classes(rxcui: str) -> list[tuple[str, str]]:
     return sorted(out)
 
 
+def ingredients(rxcui: str) -> str:
+    """Active ingredients of a concept (single or multiple-ingredient), pipe-joined: the PDC shift is per ingredient."""
+    d = get_json(f"rxcui/{rxcui}/related.json", {"tty": "IN MIN"})
+    names: set[str] = set()
+    for group in d.get("relatedGroup", {}).get("conceptGroup", []) or []:
+        if group.get("tty") == "IN":
+            names.update(p["name"].lower() for p in group.get("conceptProperties", []) or [])
+    if not names:  # obsolete concepts: fall back to the history service
+        h = get_json(f"rxcui/{rxcui}/historystatus.json", {})
+        comps = h.get("rxcuiStatusHistory", {}).get("derivedConcepts", {}).get("ingredientConcept", []) or []
+        names.update(c.get("ingredientName", "").lower() for c in comps if c.get("ingredientName"))
+    return "|".join(sorted(names))
+
+
+def add_ingredients(src: Path, out: Path) -> None:
+    rows = list(csv.DictReader(src.open()))
+    rxcuis = sorted({r["rxcui"] for r in rows if r["rxcui"]})
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        found = dict(zip(rxcuis, ex.map(ingredients, rxcuis), strict=True))
+    with out.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=[*rows[0].keys(), "ingredients"])
+        w.writeheader()
+        for r in rows:
+            w.writerow({**r, "ingredients": found.get(r["rxcui"], "")})
+    print(f"ingredients for {sum(1 for v in found.values() if v):,} of {len(rxcuis):,} concepts")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pde", required=True)
+    ap.add_argument("--pde")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--add-ingredients", help="existing crosswalk CSV to extend with ingredient names")
     a = ap.parse_args()
+    if a.add_ingredients:
+        add_ingredients(Path(a.add_ingredients), Path(a.out))
+        return
 
     src = a.pde
     reader = (
@@ -87,7 +118,10 @@ def main() -> None:
         if src.endswith(".parquet")
         else f"read_csv('{src}', delim='|', header=true, all_varchar=true, quote='')"
     )
-    ndcs = [r[0] for r in duckdb.sql(f"select distinct PROD_SRVC_ID from {reader} where PROD_SRVC_ID is not null").fetchall()]
+    ndcs = [
+        r[0]
+        for r in duckdb.sql(f"select distinct PROD_SRVC_ID from {reader} where PROD_SRVC_ID is not null").fetchall()
+    ]
     print(f"{len(ndcs):,} distinct NDCs")
 
     with ThreadPoolExecutor(max_workers=8) as ex:
