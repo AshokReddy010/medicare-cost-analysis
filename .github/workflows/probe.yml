@@ -5,6 +5,8 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - run: |
           set -e
@@ -15,8 +17,9 @@ jobs:
           curl -sfL -o pde.csv "$B/2023-04/a3969dcf-0799-49fe-8380-9eef788d5ac4/pde.csv"
           unzip -l bene.zip; unzip -l ffs.zip; ls -la
           sha256sum * > SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        with:
-          name: synthetic-claims
-          path: syn/
-          retention-days: 3
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd syn
+          gh release delete syn-dev --yes -R "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create syn-dev --draft --title "dev scratch" --notes "temporary" -R "$GITHUB_REPOSITORY" bene.zip ffs.zip pde.csv SHA256SUMS
