@@ -3,8 +3,6 @@ name: ops-cancel
 # Cancel obsolete runs of the Databricks job, keeping the newest (used when a deployment makes a run obsolete).
 on:
   workflow_dispatch:
-  push:
-    paths: [".github/workflows/ops-cancel.yml"]
 
 permissions:
   contents: read

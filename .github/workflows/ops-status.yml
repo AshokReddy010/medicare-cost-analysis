@@ -4,8 +4,6 @@ name: ops-status
 # (Re-run by editing this file or from the Actions tab.)
 on:
   workflow_dispatch:
-  push:
-    paths: [".github/workflows/ops-status.yml"]
 
 permissions:
   contents: read

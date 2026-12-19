@@ -34,6 +34,15 @@ FEATURES: dict[str, dict[str, str]] = {
     "day_supply_per_claim": {"label": "Days supplied per claim", "unit": "days"},
     "payments_usd": {"label": "Industry payments received", "unit": "usd"},
 }
+# must match the reasons written by rxsentinel.spark.gold.FEATURES
+REASON_TEXT = [
+    "drug cost per patient far above peers",
+    "brand-name share far above peers",
+    "opioid share of claims far above peers",
+    "long-acting opioid share far above peers",
+    "days supplied per claim far above peers",
+    "industry payments received far above peers",
+]
 SORTS = {
     "risk": "risk_rank asc",
     "cost": "total_drug_cost desc",
@@ -95,26 +104,31 @@ def health() -> dict[str, Any]:
 
 @app.get("/api/meta")
 def meta() -> dict[str, Any]:
+    def kind(k: str, order: str) -> list[str]:
+        try:
+            return [r["value"] for r in rows(f"select value from mart_meta where kind = ? order by {order}", [k])]
+        except duckdb.CatalogException:  # older serving build without mart_meta: cheap fallbacks
+            if k == "reason":
+                return sorted(REASON_TEXT)
+            col = "specialty" if k == "specialty" else "state"
+            src = "mart_specialty_year" if k == "specialty" else "mart_year_summary"
+            if k == "state":
+                return [
+                    r["state"]
+                    for r in rows(
+                        "select distinct state from mart_prescriber_year "
+                        "where data_year = (select max(data_year) from mart_year_summary) "
+                        "and state is not null order by 1"
+                    )
+                ]
+            return [r[col] for r in rows(f"select {col} from {src} group by 1 order by sum(prescribers) desc")]
+
     return {
         "years": [r["data_year"] for r in rows("select data_year from mart_year_summary order by 1")],
-        "specialties": [
-            r["specialty"]
-            for r in rows(
-                "select specialty from mart_prescriber_year group by 1 having count(*) >= 30 order by count(*) desc"
-            )
-        ],
-        "states": [
-            r["state"]
-            for r in rows("select distinct state from mart_prescriber_year where state is not null order by 1")
-        ],
+        "specialties": kind("specialty", "n desc, value"),
+        "states": kind("state", "value"),
         "features": FEATURES,
-        "reasons": [
-            r["reason"]
-            for r in rows(
-                "select distinct trim(unnest(string_split(reasons, ';'))) as reason from mart_prescriber_year "
-                "where reasons is not null order by 1"
-            )
-        ],
+        "reasons": kind("reason", "value"),
     }
 
 

@@ -2,8 +2,6 @@ name: databricks-check
 
 on:
   workflow_dispatch:
-  push:
-    paths: [".github/workflows/databricks-check.yml"]
 
 permissions:
   contents: read

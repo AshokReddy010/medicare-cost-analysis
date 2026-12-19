@@ -2,8 +2,6 @@ name: oracle-check
 
 on:
   workflow_dispatch:
-  push:
-    paths: [".github/workflows/oracle-check.yml"]
 
 permissions:
   contents: read

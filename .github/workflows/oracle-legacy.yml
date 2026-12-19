@@ -18,8 +18,6 @@ on:
         default: "2020 2021 2022 2023 2024"
   schedule:
     - cron: "41 7 * * 1" # Mondays 07:41 UTC
-  push:
-    paths: [".github/workflows/oracle-legacy.yml"]
 
 permissions:
   contents: read
