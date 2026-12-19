@@ -116,6 +116,7 @@ def scores(db: Path) -> dict[str, dict]:
     return {r["bene_id"]: r for r in df.to_dict(orient="records")}
 
 
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="CMS's software uses Python 3.12 f-string syntax")
 def test_matches_cms_software_on_every_rule(warehouse):
     con = duckdb.connect(str(warehouse / "claims.duckdb"), read_only=True)
     ids = [r[0] for r in con.execute("select bene_id from mart_risk_score").fetchall()]
