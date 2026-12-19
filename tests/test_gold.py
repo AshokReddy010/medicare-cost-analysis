@@ -191,3 +191,23 @@ def test_payments_flow_into_features(built):
     assert f.payments_usd == pytest.approx(25000.0)
     d = spark.sql("select is_opioid, is_brand from rx_gold.fct_prescriber_drug_year limit 1").first()
     assert d.is_opioid is True and d.is_brand is True
+
+
+def test_public_export_is_deidentified(built, tmp_path_factory):
+    import os
+
+    spark, outlier, _ = built
+    root = os.environ["RX_VOLUME_ROOT"]
+    pub = spark.read.parquet(f"{root}/exports/public/risk_prescriber_year")
+    assert "npi" not in pub.columns and "first_exclusion_date" not in pub.columns
+    ids = [r.prescriber_id for r in pub.select("prescriber_id").distinct().collect()]
+    assert all(i.startswith("RX-") and len(i) == 13 for i in ids) and outlier not in "".join(ids)
+    assert pub.groupBy("specialty", "state", "data_year").count().where("count < 11").count() == 0
+    drugs = spark.read.parquet(f"{root}/exports/public/prescriber_drug_year")
+    assert "npi" not in drugs.columns
+    # the same prescriber gets the same pseudonym in both files, and across runs (salt is stored)
+    assert set(r.prescriber_id for r in drugs.select("prescriber_id").distinct().collect()) <= set(ids)
+    from rxsentinel.spark.gold import _salt
+    from rxsentinel.spark.session import Env
+
+    assert _salt(spark, Env()) == _salt(spark, Env())

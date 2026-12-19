@@ -140,6 +140,8 @@ def score(features: DataFrame, bench: DataFrame) -> DataFrame:
         "specialty",
         "state",
         "total_claims",
+        "total_drug_cost",
+        "total_beneficiaries",
         *FEATURES.keys(),
         F.when(use_state, "state").otherwise("national").alias("peer_level"),
         F.when(use_state, F.col("s_peers")).otherwise(F.col("n_peers")).alias("peer_count"),
@@ -245,6 +247,26 @@ def validate(risk: DataFrame) -> DataFrame:
     ).withColumn("validated_at", F.lit(datetime.now(timezone.utc).replace(tzinfo=None)).cast("timestamp"))
 
 
+def specialty_drug_share(drug: DataFrame) -> DataFrame:
+    """For each specialty × year, each drug's share of that specialty's claims, and how many prescribers used it:
+    the baseline a single prescriber's drug mix is compared with. Drugs used by fewer than 11 prescribers in the
+    specialty are left out (small cells)."""
+    tot = drug.groupBy("specialty", "data_year").agg(
+        F.sum("total_claims").alias("specialty_claims"), F.countDistinct("npi").alias("specialty_prescribers")
+    )
+    by = drug.groupBy("specialty", "data_year", "brand_name", "generic_name").agg(
+        F.sum("total_claims").alias("claims"),
+        F.countDistinct("npi").alias("prescribers"),
+        F.sum("total_drug_cost").alias("drug_cost"),
+    )
+    return (
+        by.join(tot, ["specialty", "data_year"])
+        .where(F.col("prescribers") >= 11)
+        .withColumn("claim_share", F.col("claims") / F.col("specialty_claims"))
+        .withColumn("prescriber_share", F.col("prescribers") / F.col("specialty_prescribers"))
+    )
+
+
 def run(spark: SparkSession, env: Env | None = None, run_id: str | None = None) -> None:
     env = env or Env()
     env.ensure_schemas(spark)
@@ -287,6 +309,7 @@ def run(spark: SparkSession, env: Env | None = None, run_id: str | None = None) 
             "dim_prescriber",
         )
 
+    _write(specialty_drug_share(fct_drug), env, "agg_specialty_drug_share")
     feats = _write(prescriber_year_features(t("prescriber_year"), t("payments")), env, "fct_prescriber_year")
     bench = _write(peer_benchmarks(feats), env, "agg_peer_benchmarks")
     risk = combine(isolation_forest(score(feats, bench)))
@@ -316,17 +339,62 @@ def run(spark: SparkSession, env: Env | None = None, run_id: str | None = None) 
     log.info("gold built for run %s", run_id)
 
 
-EXPORTS = ["risk_prescriber_year", "risk_validation", "agg_peer_benchmarks", "fct_prescriber_year", "dim_drug"]
+MIN_CELL = 11  # CMS's own small-cell rule: groups smaller than 11 are not published
+TOP_DRUG_PRESCRIBERS = 5000  # per year: drug-level detail is published for the highest-ranked prescribers only
 
 
-def export(spark: SparkSession, env: Env, tables: list[str] | None = None) -> None:
-    """Write gold tables as Parquet into the volume, where the serving step (dbt + DuckDB for the app) picks
-    them up. The app never queries Databricks directly, so the live demo does not depend on a workspace that
-    sleeps or hits its daily quota."""
-    for name in tables or EXPORTS:
-        if not env.exists(spark, env.layout.gold, name):
-            continue
-        df = spark.table(env.table(env.layout.gold, name))
-        if "reasons" in df.columns:
-            df = df.withColumn("reasons", F.concat_ws("; ", "reasons"))
-        df.coalesce(4).write.mode("overwrite").parquet(f"{env.volume_root}/exports/gold/{name}")
+def _salt(spark: SparkSession, env: Env) -> str:
+    """Secret salt for public pseudonyms, created once and kept in the private volume. A plain hash of an NPI
+    would be reversible (the NPI registry is public), a salted one is not without the salt."""
+    import secrets
+
+    path = f"{env.volume_root}/_state/pseudonym_salt.txt"
+    try:
+        return spark.read.text(path).first()[0].strip()  # type: ignore[index]
+    except Exception:  # noqa: BLE001 - first run
+        salt = secrets.token_hex(32)
+        spark.createDataFrame([(salt,)], "value string").coalesce(1).write.mode("overwrite").text(path)
+        return salt
+
+
+def export(spark: SparkSession, env: Env) -> None:
+    """Publish the public, de-identified extract the live app serves.
+
+    The public app is an *analyst* view: prescribers appear under a salted pseudonym, never a name or NPI; city
+    is dropped; any specialty × state peer group smaller than 11 is suppressed. Names and NPIs stay in Unity
+    Catalog behind the investigator role. The app never queries Databricks directly, so the demo does not depend
+    on a workspace that sleeps or hits its daily quota."""
+    salt = _salt(spark, env)
+    g = env.layout.gold
+
+    def pseud(col: str = "npi") -> F.Column:
+        return F.concat(F.lit("RX-"), F.upper(F.substring(F.sha2(F.concat(F.lit(salt), F.col(col)), 256), 1, 10)))
+
+    out = f"{env.volume_root}/exports/public"
+    risk = spark.table(env.table(g, "risk_prescriber_year"))
+    big = risk.groupBy("specialty", "state", "data_year").count().where(F.col("count") >= MIN_CELL).drop("count")
+    risk_pub = (
+        risk.join(big, ["specialty", "state", "data_year"])
+        .withColumn("prescriber_id", pseud())
+        .withColumn("reasons", F.concat_ws("; ", "reasons"))
+        .drop("npi", "first_exclusion_date")
+    )
+    risk_pub.coalesce(4).write.mode("overwrite").parquet(f"{out}/risk_prescriber_year")
+
+    top = risk.where(F.col("risk_rank") <= TOP_DRUG_PRESCRIBERS).select("npi", "data_year")
+    drugs = (
+        spark.table(env.table(g, "fct_prescriber_drug_year"))
+        .join(top, ["npi", "data_year"])
+        .withColumn("prescriber_id", pseud())
+        .drop("npi")
+    )
+    drugs.coalesce(4).write.mode("overwrite").parquet(f"{out}/prescriber_drug_year")
+
+    for name in ("risk_validation", "agg_peer_benchmarks", "dim_drug", "agg_specialty_drug_share"):
+        df = spark.table(env.table(g, name))
+        if name == "agg_peer_benchmarks":
+            df = df.where(F.col("peers") >= MIN_CELL)
+        df.coalesce(1).write.mode("overwrite").parquet(f"{out}/{name}")
+    quality = spark.table(env.table(env.layout.ops, "quality_results"))
+    quality.coalesce(1).write.mode("overwrite").parquet(f"{out}/quality_results")
+    log.info("public export written to %s", out)
