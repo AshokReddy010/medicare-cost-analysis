@@ -22,3 +22,4 @@ app/web/test-results/
 app/web/playwright-report/
 serving/target/
 serving/logs/
+*.tsbuildinfo
