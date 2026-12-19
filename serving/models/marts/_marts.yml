@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: mart_prescriber_year
+    description: Scored prescriber-years under a salted pseudonym (no names, NPIs or cities).
+    tests:
+      - unique_combination:
+          columns: [prescriber_id, data_year]
+    columns:
+      - name: prescriber_id
+        tests: [not_null]
+      - name: risk_score
+        tests: [not_null, {between: {min_value: 0, max_value: 100}}]
+      - name: risk_rank
+        tests: [not_null, {between: {min_value: 1}}]
+      - name: peer_count
+        tests: [{between: {min_value: 11}}]
+      - name: opioid_share
+        tests: [{between: {min_value: 0, max_value: 1}}]
+      - name: brand_share
+        tests: [{between: {min_value: 0, max_value: 1}}]
+  - name: mart_year_summary
+    columns:
+      - name: data_year
+        tests: [unique, not_null]
+      - name: flagged_cost_share
+        tests: [{between: {min_value: 0, max_value: 1}}]
+  - name: mart_prescriber_drug
+    columns:
+      - name: prescriber_id
+        tests:
+          - relationships: {to: ref('mart_prescriber_year'), field: prescriber_id}
+      - name: claim_share
+        tests: [{between: {min_value: 0, max_value: 1}}]
+  - name: mart_validation
+    columns:
+      - name: precision_at_k
+        tests: [{between: {min_value: 0, max_value: 1}}]

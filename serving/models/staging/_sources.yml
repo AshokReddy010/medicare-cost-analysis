@@ -1,0 +1,2 @@
+version: 2
+# Parquet folders written by rxsentinel.spark.gold.export(); read with read_parquet() in the staging models.

@@ -43,3 +43,32 @@ jobs:
           java-version: "17"
       - run: python -m pip install -e ".[dev,pipeline]"
       - run: pytest tests/test_spark_pipeline.py tests/test_gold.py tests/test_legacy.py -p no:warnings
+
+  web:
+    # Front end: type check, build, then Playwright end-to-end and axe accessibility tests against the real API
+    # serving the synthetic dev database (desktop and phone).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+      - run: python -m pip install -e ".[dev,api]"
+      - name: Build the dev serving database
+        run: |
+          python scripts/make_dev_public.py --out data/public_dev
+          cd serving && RX_PUBLIC_DIR=../data/public_dev RX_SERVING_DB=../data/serving_dev.duckdb DO_NOT_TRACK=1 dbt build --profiles-dir .
+      - working-directory: app/web
+        run: npm ci && npm run typecheck && npm run build && npx playwright install --with-deps chromium
+      - name: Start the API
+        run: |
+          RX_SERVING_DB=data/serving_dev.duckdb RX_WEB_DIST=app/web/dist nohup uvicorn rxsentinel.api.app:app --port 8010 &
+          for i in $(seq 1 30); do curl -fs localhost:8010/api/health && break; sleep 1; done
+      - working-directory: app/web
+        run: npx playwright test
