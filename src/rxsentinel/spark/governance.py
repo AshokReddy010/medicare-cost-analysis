@@ -86,8 +86,30 @@ def ensure_groups() -> None:  # pragma: no cover - needs a workspace
 
 
 def run(spark: SparkSession, env: Env | None = None) -> None:  # pragma: no cover - needs Unity Catalog
+    """Apply everything. Masks and row filters always apply. A GRANT to a group that Unity Catalog cannot see
+    (workspace-local groups on Databricks Free Edition are not account principals) is recorded as skipped in
+    rx_ops.governance_audit instead of failing the run; on a full account the same statements succeed."""
+    from datetime import datetime, timezone
+
     env = env or Env()
-    ensure_groups()
+    try:
+        ensure_groups()
+    except Exception as e:  # noqa: BLE001 - group management may be unavailable on the plan
+        log.warning("could not manage groups: %s", e)
+    audit = []
     for stmt in statements(env):
-        spark.sql(stmt)
-    log.info("governance applied: %d statements", len(statements(env)))
+        status = "applied"
+        try:
+            spark.sql(stmt)
+        except Exception as e:
+            if stmt.startswith("GRANT") and "PRINCIPAL_DOES_NOT_EXIST" in str(e):
+                status = "skipped: principal is not a Unity Catalog account group"
+                log.warning("%s -> %s", stmt, status)
+            else:
+                raise
+        audit.append((stmt, status, datetime.now(timezone.utc).replace(tzinfo=None)))
+    spark.createDataFrame(audit, "statement string, status string, applied_at timestamp").write.format("delta").mode(
+        "overwrite"
+    ).saveAsTable(env.table(env.layout.ops, "governance_audit"))
+    applied = sum(a[1] == "applied" for a in audit)
+    log.info("governance: %d of %d statements applied", applied, len(audit))
