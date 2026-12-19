@@ -39,6 +39,8 @@ def result(tmp_path_factory):
         for year in range(2020, 2025):
             if i % 10 == 0 and year >= 2022:
                 state = "NM"  # some doctors move: they must stay one unit in the panel
+            if i % 15 == 0 and year >= 2023:
+                spec = "Internal Medicine"  # some are re-classified to a specialty where the brand is not eligible
             total = 400
             share = level + 0.005 * (year - 2020) + (0.06 if treated and year >= g else 0.0) + rnd.gauss(0, 0.005)
             eliquis = max(0, int(total * share))

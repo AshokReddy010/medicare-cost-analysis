@@ -113,7 +113,10 @@ def build_wide(spark: SparkSession, env: Env, brands: list[str], years: list[int
     bc = spark.table(env.table(o, "_causal_brand_claims"))
     pay = spark.table(env.table(o, "_causal_first_payment"))
     full = totals.groupBy("npi").agg(F.count("*").alias("n")).where(F.col("n") == len(years)).select("npi")
-    t = totals.join(full, "npi")
+    # every doctor keeps their first-year specialty and state in all years: eligibility, strata and the balanced
+    # panel then agree, and doctors who move or are re-classified are not dropped from some years
+    first_attrs = totals.where(F.col("data_year") == first).select("npi", "specialty", "state")
+    t = totals.drop("specialty", "state").join(full, "npi").join(first_attrs, "npi")
     spec_n = t.where(F.col("data_year") == first).groupBy("specialty").agg(F.count("*").alias("spec_n"))
     users = (
         bc.join(t.select("npi", "data_year", "specialty"), ["npi", "data_year"])
@@ -360,7 +363,7 @@ def _to_spark(spark: SparkSession, df: pd.DataFrame, schema: list[tuple[str, str
     return spark.createDataFrame(rows, ", ".join(f"{c} {t}" for c, t in schema))
 
 
-def run(spark: SparkSession, env: Env | None = None, reps: int = BOOTSTRAP) -> pd.DataFrame:
+def run(spark: SparkSession, env: Env | None = None, reps: int = BOOTSTRAP, write: bool = True) -> pd.DataFrame:
     import time
 
     env = env or Env()
@@ -383,7 +386,7 @@ def run(spark: SparkSession, env: Env | None = None, reps: int = BOOTSTRAP) -> p
         all_es.append(es)
     es_all = pd.concat(all_es, ignore_index=True) if all_es else pd.DataFrame()
     gt_all = pd.concat(all_gt, ignore_index=True) if all_gt else pd.DataFrame()
-    if not es_all.empty:
+    if write and not es_all.empty:
         for df, name in ((es_all, "causal_event_study"), (gt_all, "causal_att_gt")):
             _to_spark(spark, df, SCHEMAS[name]).write.format("delta").mode("overwrite").option(
                 "overwriteSchema", "true"

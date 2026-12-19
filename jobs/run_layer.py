@@ -10,6 +10,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("layer", choices=["bronze", "silver", "gold", "governance", "causal"])
     ap.add_argument("--run-id", default=None)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="causal only: compute and print, write nothing")
+    mode.add_argument("--write", action="store_true", help="causal only: write results (the default)")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s", force=True)
     spark = get_spark()
@@ -29,7 +32,7 @@ def main() -> None:
     elif a.layer == "causal":
         from rxsentinel.spark import causal
 
-        print(causal.run(spark, env).to_string())
+        print(causal.run(spark, env, write=not a.dry_run).to_string())
     else:
         from rxsentinel.spark import governance
 
