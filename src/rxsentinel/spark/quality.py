@@ -44,7 +44,10 @@ def apply_rules(
 ) -> DataFrame:
     """Return the passing rows; append failing rows to the quarantine table."""
     flags = [F.coalesce(F.expr(r.predicate), F.lit(False)).alias(f"_ok_{i}") for i, r in enumerate(rules)]
-    checked = df.select("*", *flags).cache()
+    # Materialise once in a staging table (serverless compute has no cache()); the source is read only once.
+    stage = env.table(env.layout.ops, f"_stage_{table}")
+    df.select("*", *flags).write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(stage)
+    checked = spark.table(stage)
     total = checked.count()
     if total:
         fails = checked.select(*[F.sum(F.when(~F.col(f"_ok_{i}"), 1).otherwise(0)) for i in range(len(rules))]).first()
@@ -54,7 +57,6 @@ def apply_rules(
             if n:
                 log.info("%s: rule %s quarantined %s of %s rows", table, r.name, f"{n:,}", f"{total:,}")
             if r.max_fail_rate is not None and n / total > r.max_fail_rate:
-                checked.unpersist()
                 raise QualityError(
                     f"{table}: rule '{r.name}' failed on {n:,}/{total:,} rows "
                     f"({n / total:.2%} > {r.max_fail_rate:.2%}): {r.description or r.predicate}"

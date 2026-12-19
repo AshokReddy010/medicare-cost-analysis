@@ -23,6 +23,7 @@ resources:
               - ./dist/*.whl
               - great-expectations==1.20.0
               - scikit-learn>=1.5
+              - databricks-sdk>=0.38
               - pyyaml>=6
       tasks:
         - task_key: bronze
@@ -42,6 +43,12 @@ resources:
           spark_python_task:
             python_file: ./jobs/run_layer.py
             parameters: [gold, --run-id, "{{job.run_id}}"]
+        - task_key: governance
+          depends_on: [{ task_key: gold }]
+          environment_key: default
+          spark_python_task:
+            python_file: ./jobs/run_layer.py
+            parameters: [governance]
 
 targets:
   dev:

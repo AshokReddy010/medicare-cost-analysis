@@ -226,7 +226,7 @@ def label_exclusions(risk: DataFrame, exclusions: DataFrame) -> DataFrame:
 def validate(risk: DataFrame) -> DataFrame:
     """Per year and per score: base rate, precision@k, lift@k. Prescribers already excluded are left out."""
     rows = []
-    eval_df = risk.where("not excluded_before").cache()
+    eval_df = risk.where("not excluded_before")
     for (year,) in eval_df.select("data_year").distinct().orderBy("data_year").collect():
         y = eval_df.where(F.col("data_year") == year)
         n = y.count()
@@ -238,7 +238,6 @@ def validate(risk: DataFrame) -> DataFrame:
                 hits = ranked.limit(k).where("excluded_after").count()
                 p = hits / min(k, n) if n else 0.0
                 rows.append((int(year), name, k, n, positives, base, hits, p, (p / base) if base else None))
-    eval_df.unpersist()
     return risk.sparkSession.createDataFrame(
         rows,
         "data_year int, score string, k int, prescribers long, positives long, base_rate double, hits long, "

@@ -8,7 +8,7 @@ from rxsentinel.spark.session import Env, get_spark
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("layer", choices=["bronze", "silver", "gold"])
+    ap.add_argument("layer", choices=["bronze", "silver", "gold", "governance"])
     ap.add_argument("--run-id", default=None)
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s", force=True)
@@ -22,10 +22,14 @@ def main() -> None:
         from rxsentinel.spark import silver
 
         silver.run(spark, env, a.run_id)
-    else:
+    elif a.layer == "gold":
         from rxsentinel.spark import gold
 
         gold.run(spark, env, a.run_id)
+    else:
+        from rxsentinel.spark import governance
+
+        governance.run(spark, env)
 
 
 if __name__ == "__main__":

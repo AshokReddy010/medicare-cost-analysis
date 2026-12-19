@@ -263,3 +263,24 @@ def test_legacy_cli_requires_a_command():
 
     with pytest.raises(SystemExit):
         main([])
+
+
+def test_governance_statements_cover_every_role_and_protected_column():
+    from rxsentinel.spark.governance import ANALYSTS, ENGINEERS, INVESTIGATORS, statements
+    from rxsentinel.uc import Layout
+
+    pytest.importorskip("pyspark")
+    from rxsentinel.spark.session import Env
+
+    sql = "\n".join(statements(Env(layout=Layout(catalog="workspace"))))
+    for col in (
+        "provider_history ALTER COLUMN last_org_name",
+        "exclusions ALTER COLUMN last_name",
+        "dim_prescriber ALTER COLUMN first_name",
+    ):
+        assert col in sql
+    assert "risk_prescriber_year SET ROW FILTER" in sql
+    assert f"SCHEMA workspace.rx_gold TO `{ANALYSTS}`" in sql
+    assert f"SCHEMA workspace.rx_silver TO `{ANALYSTS}`" not in sql  # analysts never see silver
+    assert f"SCHEMA workspace.rx_silver TO `{INVESTIGATORS}`" in sql
+    assert sql.count(f"TO `{ENGINEERS}`") == 6
