@@ -7,9 +7,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
+          set -e
           B=https://data.cms.gov/sites/default/files
-          for p in 2023-04/250e6ca0-3515-4767-957c-5528bfcee75c/All%20Beneficiary%20Years.zip 2023-04/f67c2406-4413-4ace-817d-b170cbdd0a3e/All%20FFS%20Claims.zip 2023-04/a3969dcf-0799-49fe-8380-9eef788d5ac4/pde.csv 2023-04/b6fe03a8-82e2-49b7-a9fe-9eb68c8ac4d0/Carrier.zip 2023-04/67157de9-d962-4af0-bf0e-3578b3afec58/inpatient.csv; do
-            echo "SIZE $(curl -sIL "$B/$p" | grep -i '^content-length' | tail -1 | tr -d '\r') $p"
-          done
-          curl -sfL "$B/2023-04/a3969dcf-0799-49fe-8380-9eef788d5ac4/pde.csv" | head -c 3000 | head -3 | sed 's/^/HEAD /'
-          curl -sfL "$B/2023-04/67157de9-d962-4af0-bf0e-3578b3afec58/inpatient.csv" | head -1 | tr '|' '\n' | grep -nE "DGNS|PRCDR|HCPCS|DRG|PMT|DT$" | head -40 | sed 's/^/COL /'
+          mkdir -p syn && cd syn
+          curl -sfL -o bene.zip "$B/2023-04/250e6ca0-3515-4767-957c-5528bfcee75c/All%20Beneficiary%20Years.zip"
+          curl -sfL -o ffs.zip "$B/2023-04/f67c2406-4413-4ace-817d-b170cbdd0a3e/All%20FFS%20Claims.zip"
+          curl -sfL -o pde.csv "$B/2023-04/a3969dcf-0799-49fe-8380-9eef788d5ac4/pde.csv"
+          unzip -l bene.zip; unzip -l ffs.zip; ls -la
+          sha256sum * > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-claims
+          path: syn/
+          retention-days: 3
