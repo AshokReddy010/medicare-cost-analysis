@@ -37,6 +37,8 @@ def result(tmp_path_factory):
         spec, state = "Cardiology", "TX" if i % 3 else "CA"
         level = rnd.uniform(0.05, 0.15)
         for year in range(2020, 2025):
+            if i % 10 == 0 and year >= 2022:
+                state = "NM"  # some doctors move: they must stay one unit in the panel
             total = 400
             share = level + 0.005 * (year - 2020) + (0.06 if treated and year >= g else 0.0) + rnd.gauss(0, 0.005)
             eliquis = max(0, int(total * share))

@@ -133,16 +133,22 @@ def build_wide(spark: SparkSession, env: Env, brands: list[str], years: list[int
         .where((F.col("g") == 0) | ((F.col("g") >= first + 2) & (F.col("g") <= last)))
     )
     # baseline prescribing (first year), coarsened for matching
+    # specialty and state are fixed at the first year: doctors who move or are re-classified would otherwise be split
+    # across strata and leave gaps in their row of years
     base = panel.where(F.col("data_year") == first).select(
         "brand",
         "npi",
+        F.col("specialty").alias("base_specialty"),
+        F.col("state").alias("base_state"),
         F.when(F.col("y") == 0, "0")
         .when(F.col("y") <= 0.01, "<=1%")
         .when(F.col("y") <= 0.05, "1-5%")
         .otherwise(">5%")
         .alias("base_bin"),
     )
-    panel = panel.join(base, ["brand", "npi"]).withColumn("stratum", F.concat_ws("|", "specialty", "state", "base_bin"))
+    panel = panel.join(base, ["brand", "npi"]).withColumn(
+        "stratum", F.concat_ws("|", "base_specialty", "base_state", "base_bin")
+    )
     units = panel.select("brand", "npi", "g").distinct()
     counts = {
         (r.brand, r.treated): r.n
