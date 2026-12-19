@@ -87,19 +87,23 @@ jobs:
                       (out / f"{r['resourceType']}-{r['id']}.json").write_text(line)
           print({p.name.split("-")[0] for p in out.iterdir()}, len(list(out.iterdir())))
           PY
-          # Structure, cardinality and datatypes against R4 core; terminology server off (-tx n/a), so code
-          # systems such as ICD-10-CM are not looked up.
-          java -jar validator_cli.jar fhir-sample -version 4.0.1 -tx n/a -output data/claims/fhir_validation.json | tail -n 5
+          # Structure, cardinality, datatypes and bound value sets against R4 core, using the public HL7
+          # terminology server for code lookups.
+          java -jar validator_cli.jar fhir-sample -version 4.0.1 -output data/claims/fhir_validation.json | tail -n 5
           python - <<'PY'
           import json
           d = json.load(open("data/claims/fhir_validation.json"))
           outcomes = [e.get("resource", e) for e in d.get("entry", [])] if d.get("resourceType") == "Bundle" else [d]
-          sev = {}
+          import collections, re
+          sev, kinds = {}, collections.Counter()
           for o in outcomes:
               for i in o.get("issue", []):
                   sev[i["severity"]] = sev.get(i["severity"], 0) + 1
-                  if i["severity"] in ("error", "fatal"):
-                      print("ERROR:", i.get("diagnostics"), i.get("expression"))
+                  text = i.get("diagnostics") or i.get("details", {}).get("text", "")
+                  where = re.sub(r"\[\d+\]", "[n]", ",".join(i.get("expression", [])))
+                  kinds[(i["severity"], where, text[:160])] += 1
+          for (s, w, t), n in kinds.most_common(25):
+              print(f"{n:6d} {s:8s} {w} :: {t}")
           print("validator issues by severity:", sev)
           json.dump({"files": len(outcomes), "issues": sev}, open("data/claims/fhir_validation_summary.json", "w"))
           raise SystemExit(1 if sev.get("error", 0) + sev.get("fatal", 0) else 0)

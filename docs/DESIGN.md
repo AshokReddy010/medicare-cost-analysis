@@ -119,3 +119,39 @@ Correlation between payments and prescribing is well known; the question here is
   sensitivity to the matching rule.
 - **Write-up.** A short paper-style report stating the effect size, its confidence interval and the threats to
   validity that remain (selection on unobservables: companies may pay doctors who were about to prescribe more anyway).
+
+## 10. Payer side: claims, risk adjustment, Star adherence, FHIR
+
+RxSentinel's prescriber data shows what doctors prescribe; a health plan sees the other side, its members' claims.
+CMS publishes synthetic Medicare files in the exact Research Identifiable File (RIF) layout plans and researchers
+receive: enrollment for 8,671 synthetic beneficiaries (2015-2025) and every fee-for-service claim type plus Part D
+events. No real person is in them, and CMS warns they support learning and testing, not conclusions about
+beneficiaries, so this module is about doing the payer work correctly, not about findings.
+
+- **Ingest.** Downloads are pinned by SHA-256 (`src/rxsentinel/claims/sources.yml`): CMS says the files "may change
+  without notice", so a changed file stops the build instead of shifting results. Landing checks each header against
+  required columns and keeps every value as text (ADR 002).
+- **Warehouse.** dbt on DuckDB (ADR 011): member months unpivoted from the twelve monthly enrollment columns, claim
+  headers taken once from line-level rows (a test proves the repeated header fields agree), diagnoses unpivoted from
+  up to 25 positions.
+- **Risk adjustment.** The 2026 CMS-HCC V28 model in SQL: ICD-10 mapping with Medicare Code Editor and sex edits,
+  the HCC 223 rule, hierarchies, payment-HCC counts, interactions, new-enrollee scores. Reconciled with CMS's own
+  Python software, beneficiary by beneficiary, on all nine segments (ADR 012).
+- **Star Ratings adherence.** The three Part D medication adherence measures (diabetes, RAS antagonists, statins) as
+  specified in the 2026 Technical Notes: continuous enrollment, two fills, a 91-day treatment period, hospice/ESRD,
+  insulin and sacubitril/valsartan exclusions, and the proportion of days covered with same-ingredient overlap
+  shifting and inpatient/SNF stay adjustment. The day-by-day PDC is a tested Python function used by a dbt Python
+  model; the four worked examples in Attachment L are unit tests. Drugs are classified NDC to RxNorm (NLM RxNav,
+  which also resolves obsolete NDCs) to ATC; PQA's own medication lists are licensed, so ATC classes stand in for
+  them, and that is the main difference from an official rate.
+- **Interoperability.** Members, coverage and claims exported as FHIR R4 (Patient, Coverage, ExplanationOfBenefit)
+  in Bulk Data NDJSON, following the Blue Button 2.0 field mapping, and checked in CI with the official HL7 validator
+  (structure and cardinality; terminology lookup off).
+- **Marts.** PMPM by claim type (reconciles to claims to the cent), and a member-year table with spend, risk score,
+  risk-adjusted spend and adherence for BI.
+
+Known limits: claims run to early 2023, so the measurement year is 2022; no deaths or institutional (long-term care)
+status exist in the synthetic files; risk-adjustable diagnoses are taken from inpatient, outpatient and physician
+claims without CMS's CPT/HCPCS acceptability filter; about 20% of synthetic Part D fills carry NDCs that RxNav cannot
+resolve and stay unclassified.
+
