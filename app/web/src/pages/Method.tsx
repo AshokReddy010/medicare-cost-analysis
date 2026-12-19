@@ -73,6 +73,13 @@ export default function Method() {
         </p>
         <div className="formula">z = (x − median<sub>peers</sub>) / (1.4826 × MAD<sub>peers</sub>)</div>
         <p style={{ marginTop: 14 }}>
+          Dollar amounts (cost per patient, industry payments) are compared on a log scale: a $5,000 speaker fee against a
+          $15 lunch is unusual, but not "300 times" more unusual than everything else. Where most peers share one value
+          (most receive no payments at all) the median absolute deviation is zero, so the spread falls back to the mean
+          absolute deviation. This change, made after the first run on real data, more than doubled the validation lift
+          below.
+        </p>
+        <p>
           Peer groups with fewer than 30 prescribers fall back to the national specialty group. Prescribers with fewer than
           50 claims are not scored, because a handful of prescriptions says little.
         </p>
@@ -87,7 +94,7 @@ export default function Method() {
         </p>
         <p>
           An <b>isolation forest</b>, fitted per year on the same z-scores, catches unusual <i>combinations</i> that no single
-          measure reveals. The final risk score is the average of the two percentile ranks, from 0 to 100. The top 1% are flagged.
+          measure reveals. The final risk score is the average of the two percentile ranks, from 0 to 100. A risk score of 99 or more, roughly the top 1% of each year, is flagged.
         </p>
       </section>
 

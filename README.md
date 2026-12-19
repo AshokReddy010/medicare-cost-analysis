@@ -12,6 +12,14 @@ the score against who was later excluded from Medicare, runs a difference-in-dif
 serves the result as a pseudonymous review desk.
 
 <!-- RX-FINDINGS:START -->
+## What the data shows (2020–2024)
+
+- **8,686 of 1,108,526 prescribers stand far outside their peers in 2024.** Together they account for $5.1 billion of Part D drug cost, 1.8% of the spending scored, from 0.8% of prescribers.
+- **The most common reasons:** long-acting opioid share far above peers (7,712 prescribers); opioid share of claims far above peers (7,654 prescribers).
+- **Most concentrated in Infectious Disease**, where 1.8% of prescribers are flagged (specialties with at least 1,000 scored prescribers).
+- **Validated against what happened next.** Of the 953,244 prescribers scored on 2020 data, 946 (0.10%) were later excluded from Medicare by the HHS Inspector General. Among the 1,000 highest scores, 18 were: 18.1× the base rate. Most exclusions have nothing to do with prescribing, so this is triage, not detection.
+
+_Generated from the serving database by `rxsentinel.findings`._
 <!-- RX-FINDINGS:END -->
 
 ![The review desk: flagged prescribers for 2024 with the reasons and their position against peers](docs/images/rx-desk.png)

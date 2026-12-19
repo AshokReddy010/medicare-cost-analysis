@@ -249,7 +249,7 @@ table.drugs .ratio.high i { background: var(--far); }
 .formula { font-family: var(--mono); background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
 table.plain { border-collapse: collapse; width: 100%; }
 table.plain th, table.plain td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: right; }
-table.plain th:first-child, table.plain td:first-child { text-align: left; }
+table.plain th:first-child, table.plain td:first-child, table.plain th:nth-child(2), table.plain td:nth-child(2) { text-align: left; }
 table.plain th { font-size: var(--step--1); color: var(--muted); font-weight: 600; }
 .lift { font-weight: 800; }
 .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; counter-reset: s; }

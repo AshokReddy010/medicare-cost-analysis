@@ -12,5 +12,14 @@ for normal data, as 1.4826 × MAD does). People still see raw values and raw pee
 scale changes.
 
 **Consequences.** A payment has to be large relative to what the specialty typically receives, in ratio terms, to
-count. Tested with a synthetic group where only one prescriber is paid (`tests/test_gold.py`). The before/after mix of
-reasons is in the incident log.
+count. Tested with a synthetic group where only one prescriber is paid (`tests/test_gold.py`).
+
+| 2020 feature year, top 1,000 combined scores | Before | After |
+|:--|--:|--:|
+| Later excluded by OIG (base rate 0.10%) | 7 | 18 |
+| Lift over random | 7.1× | 18.1× |
+| Share of 2024 flags citing payments | 85% | 36% |
+
+Opioid measures now lead the reasons (long-acting opioid share in 89% of 2024 flags). Long-acting opioids are rare in
+most specialties, so the mean-deviation fallback makes any regular use stand out; that is clinically meaningful, but
+the weight (1.5) is a judgement worth revisiting with investigator feedback.
