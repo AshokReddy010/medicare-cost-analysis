@@ -103,7 +103,7 @@ def run_suite(spark: SparkSession, env: Env, df: DataFrame, suite: Suite, run_id
     import great_expectations as gx
 
     ctx = gx.get_context(mode="ephemeral")
-    ds = ctx.data_sources.add_spark(name="rx")
+    ds = ctx.data_sources.add_spark(name="rx", persist=False)  # serverless compute cannot cache()
     asset = ds.add_dataframe_asset(name=suite.name)
     batch_def = asset.add_batch_definition_whole_dataframe("all")
     gx_suite = ctx.suites.add(gx.ExpectationSuite(name=suite.name))
