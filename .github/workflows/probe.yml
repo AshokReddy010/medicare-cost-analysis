@@ -8,18 +8,19 @@ jobs:
     permissions:
       contents: write
     steps:
-      - run: |
-          set -e
-          B=https://data.cms.gov/sites/default/files
-          mkdir -p syn && cd syn
-          curl -sfL -o bene.zip "$B/2023-04/250e6ca0-3515-4767-957c-5528bfcee75c/All%20Beneficiary%20Years.zip"
-          curl -sfL -o ffs.zip "$B/2023-04/f67c2406-4413-4ace-817d-b170cbdd0a3e/All%20FFS%20Claims.zip"
-          curl -sfL -o pde.csv "$B/2023-04/a3969dcf-0799-49fe-8380-9eef788d5ac4/pde.csv"
-          unzip -l bene.zip; unzip -l ffs.zip; ls -la
-          sha256sum * > SHA256SUMS
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd syn
-          gh release delete syn-dev --yes -R "$GITHUB_REPOSITORY" 2>/dev/null || true
-          gh release create syn-dev --draft --title "dev scratch" --notes "temporary" -R "$GITHUB_REPOSITORY" bene.zip ffs.zip pde.csv SHA256SUMS
+          set -e
+          mkdir ref && cd ref
+          UA="Mozilla/5.0"
+          for page in https://www.cms.gov/medicare/payment/medicare-advantage-rates-statistics/risk-adjustment/2026-model-software/icd-10-mappings; do
+            curl -sfL -A "$UA" "$page" -o page.html
+            grep -oE 'href="[^"]+\.zip"' page.html | sed 's/href="//;s/"$//' | sort -u | tee links.txt
+          done
+          while read -r l; do case "$l" in http*) u="$l";; *) u="https://www.cms.gov$l";; esac; n=$(basename "$u"); curl -sfL -A "$UA" -o "$n" "$u" && echo "GOT $n $(stat -c %s "$n")"; done < links.txt
+          curl -sfL -A "$UA" -o ndctext.zip https://www.accessdata.fda.gov/cder/ndctext.zip && echo "GOT ndctext $(stat -c %s ndctext.zip)"
+          curl -sfL -A "$UA" -o ndc_excluded.zip https://www.accessdata.fda.gov/cder/ndc_excluded.zip && echo "GOT excl $(stat -c %s ndc_excluded.zip)" || echo "no excluded"
+          for z in *.zip; do echo "== $z"; unzip -l "$z" | tail -n +4 | head -25; done
+          rm -f page.html
+          gh release upload syn-dev *.zip links.txt --clobber -R "$GITHUB_REPOSITORY"
