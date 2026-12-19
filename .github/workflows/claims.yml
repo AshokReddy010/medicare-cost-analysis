@@ -1,0 +1,128 @@
+name: claims
+
+# Payer-side claims warehouse on CMS's synthetic Medicare RIF files:
+#   download (checksum-pinned) -> land as Parquet -> dbt build and test (DuckDB)
+#   -> reconcile CMS-HCC risk scores with CMS's own software -> FHIR R4 export checked by the HL7 validator.
+# Every push that touches the module runs the whole chain on the real files; only main publishes the results.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/claims.yml"
+      - "claims/**"
+      - "src/rxsentinel/claims/**"
+      - "scripts/build_ndc_crosswalk.py"
+  schedule:
+    - cron: "41 9 * * 1" # weekly: fails loudly if CMS changes a pinned file
+
+permissions:
+  contents: write
+
+concurrency:
+  group: claims-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DO_NOT_TRACK: "1"
+  DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+  RX_CLAIMS_LANDING: ${{ github.workspace }}/data/claims/landing
+  RX_CLAIMS_DB: ${{ github.workspace }}/data/claims/claims.duckdb
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e ".[warehouse]"
+
+      - name: Cache the CMS downloads (keyed by the pinned checksums)
+        uses: actions/cache@v4
+        with:
+          path: data/claims/raw
+          key: cms-synthetic-${{ hashFiles('src/rxsentinel/claims/sources.yml') }}
+      - name: Download and verify
+        run: python -m rxsentinel.claims fetch --raw data/claims/raw
+      - name: Land as Parquet
+        run: python -m rxsentinel.claims land --raw data/claims/raw --out data/claims/landing
+      - name: Reference seeds match the CMS package
+        run: python -m rxsentinel.claims seeds --check
+
+      - name: dbt build (models and tests)
+        working-directory: claims
+        run: dbt build --profiles-dir .
+
+      - name: Reconcile risk scores with the CMS software
+        run: |
+          python -m rxsentinel.claims.reconcile --db "$RX_CLAIMS_DB" \
+            --package claims/reference/CMS_HCC_v28_2026_T_package_v3.zip --top 150 --spread 250 \
+            --report data/claims/hcc_reconciliation.json
+
+      - name: FHIR R4 export
+        run: |
+          python -m rxsentinel.claims.fhir --db "$RX_CLAIMS_DB" --landing "$RX_CLAIMS_LANDING" \
+            --out data/claims/fhir --members 250
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Validate with the HL7 FHIR validator
+        run: |
+          curl -sfL -o validator_cli.jar https://github.com/hapifhir/org.hl7.fhir.core/releases/latest/download/validator_cli.jar
+          python - <<'PY'
+          import json, pathlib
+          out = pathlib.Path("fhir-sample"); out.mkdir()
+          for f in pathlib.Path("data/claims/fhir").glob("*.ndjson"):
+              seen = {}
+              for line in f.read_text().splitlines():
+                  r = json.loads(line)
+                  kind = r["type"]["text"] if r["resourceType"] == "ExplanationOfBenefit" else r["resourceType"]
+                  if seen.get(kind, 0) < 40:  # every resource and claim type, 40 of each
+                      seen[kind] = seen.get(kind, 0) + 1
+                      (out / f"{r['resourceType']}-{r['id']}.json").write_text(line)
+          print({p.name.split("-")[0] for p in out.iterdir()}, len(list(out.iterdir())))
+          PY
+          # Structure, cardinality and datatypes against R4 core; terminology server off (-tx n/a), so code
+          # systems such as ICD-10-CM are not looked up.
+          java -jar validator_cli.jar fhir-sample -version 4.0.1 -tx n/a -output data/claims/fhir_validation.json | tail -n 5
+          python - <<'PY'
+          import json
+          d = json.load(open("data/claims/fhir_validation.json"))
+          outcomes = [e.get("resource", e) for e in d.get("entry", [])] if d.get("resourceType") == "Bundle" else [d]
+          sev = {}
+          for o in outcomes:
+              for i in o.get("issue", []):
+                  sev[i["severity"]] = sev.get(i["severity"], 0) + 1
+                  if i["severity"] in ("error", "fatal"):
+                      print("ERROR:", i.get("diagnostics"), i.get("expression"))
+          print("validator issues by severity:", sev)
+          json.dump({"files": len(outcomes), "issues": sev}, open("data/claims/fhir_validation_summary.json", "w"))
+          raise SystemExit(1 if sev.get("error", 0) + sev.get("fatal", 0) else 0)
+          PY
+
+      - name: Summary
+        run: |
+          python - <<'PY'
+          import duckdb, json
+          c = duckdb.connect("data/claims/claims.duckdb", read_only=True)
+          print(c.execute("select segment, count(*), round(avg(risk_score), 3) from mart_risk_score group by 1 order by 2 desc").fetchall())
+          print(c.execute("select measure, count(*), round(avg(pdc), 3), round(avg(adherent::int), 3) from mart_adherence where status = 'eligible' group by 1").fetchall())
+          print(json.load(open("data/claims/hcc_reconciliation.json")) | {"examples": "omitted"})
+          PY
+
+      - name: Publish (main only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -c "import duckdb; duckdb.connect('data/claims/claims.duckdb').execute('CHECKPOINT')"
+          (cd data/claims && zip -qr fhir-sample.zip fhir)
+          gh release view claims-data >/dev/null 2>&1 || gh release create claims-data --title "Claims data" \
+            --notes "Claims warehouse built from CMS's synthetic Medicare files (no real patients). Rebuilt by the claims workflow." --prerelease
+          gh release upload claims-data data/claims/claims.duckdb data/claims/fhir-sample.zip \
+            data/claims/hcc_reconciliation.json data/claims/fhir_validation_summary.json --clobber

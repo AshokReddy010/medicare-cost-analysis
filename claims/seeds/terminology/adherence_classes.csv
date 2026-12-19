@@ -1,0 +1,25 @@
+measure,atc_prefix,ingredient,role,description
+diabetes,A10BA,,target,Biguanides
+diabetes,A10BB,,target,Sulfonylureas
+diabetes,A10BD,,target,Combinations of oral blood glucose lowering drugs
+diabetes,A10BG,,target,Thiazolidinediones
+diabetes,A10BH,,target,DPP-4 inhibitors
+diabetes,A10BJ,,target,GLP-1 receptor agonists
+diabetes,A10BK,,target,SGLT2 inhibitors
+diabetes,A10BX,repaglinide,target,Meglitinides
+diabetes,A10BX,nateglinide,target,Meglitinides
+diabetes,A10BX,tirzepatide,target,GIP/GLP-1 receptor agonist
+diabetes,A10A,,exclude,Insulins and analogues
+ras,C09AA,,target,ACE inhibitors
+ras,C09BA,,target,ACE inhibitors and diuretics
+ras,C09BB,,target,ACE inhibitors and calcium channel blockers
+ras,C09BX,,target,"ACE inhibitors, other combinations"
+ras,C09CA,,target,Angiotensin II receptor blockers
+ras,C09DA,,target,ARBs and diuretics
+ras,C09DB,,target,ARBs and calcium channel blockers
+ras,C09DX,,target,"ARBs, other combinations"
+ras,C09DX,sacubitril,exclude,Sacubitril and valsartan (measure exclusion)
+ras,C09XA,,target,Renin inhibitors (aliskiren)
+statins,C10AA,,target,HMG CoA reductase inhibitors
+statins,C10BA,,target,Statin combinations with other lipid modifying agents
+statins,C10BX,,target,"Statins, other combinations"

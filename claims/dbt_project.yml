@@ -1,0 +1,57 @@
+# Payer-side claims warehouse on CMS's synthetic Medicare RIF files (DuckDB).
+#
+# Engine choice: the whole synthetic set is ~2 GB of text and lands as ~150 MB of Parquet, so DuckDB on one
+# machine builds it in under a minute; Spark would add cluster start-up time and cost for no gain (ADR 011).
+name: rxsentinel_claims
+version: "1.0.0"
+config-version: 2
+profile: rxsentinel_claims
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: target
+clean-targets: [target]
+
+vars:
+  landing_dir: "{{ env_var('RX_CLAIMS_LANDING', '../data/claims/landing') }}"
+  # Latest complete calendar year in the synthetic release (claims run to early 2023).
+  measurement_year: 2022
+  # The 2026 CMS-HCC V28 model, applied to measurement-year diagnoses. Age is taken on 1 February of the
+  # following year, as the CMS software does for its payment year.
+  hcc_age_cutoff: "2023-02-01"
+
+seeds:
+  rxsentinel_claims:
+    +schema: reference
+    cms_hcc_v28:
+      icd10_cc_mapping:
+        +column_types: {icd10: varchar, cc: integer, mce_min_age: integer, mce_max_age: integer, edit_min_age: integer, edit_max_age: integer, sex_edit: integer}
+      hierarchy:
+        +column_types: {hcc: integer, excluded_hcc: integer}
+      ce_relative_factors:
+        +column_types: {variable: varchar, segment: varchar, coefficient: double}
+      ne_relative_factors:
+        +column_types: {variable: varchar, segment: varchar, coefficient: double}
+      diagnosis_categories:
+        +column_types: {category: varchar, hcc: integer}
+      interactions:
+        +column_types: {interaction: varchar, var_1: varchar, var_2: varchar}
+    terminology:
+      adherence_classes:
+        +column_types: {measure: varchar, atc_prefix: varchar, ingredient: varchar, role: varchar, description: varchar}
+      ndc_atc:
+        +column_types: {ndc: varchar, ndc_status: varchar, rxcui: varchar, rxnorm_name: varchar, atc_class_id: varchar, atc_class_name: varchar, ingredients: varchar}
+
+models:
+  rxsentinel_claims:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table
+
+flags:
+  send_anonymous_usage_stats: false

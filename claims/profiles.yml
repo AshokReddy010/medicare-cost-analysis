@@ -1,0 +1,7 @@
+rxsentinel_claims:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('RX_CLAIMS_DB', '../data/claims/claims.duckdb') }}"
+      threads: 4

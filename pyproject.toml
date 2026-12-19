@@ -41,7 +41,7 @@ Dashboard = "https://ashokreddy010.github.io/medicare-cost-analysis/"
 where = ["src"]
 
 [tool.setuptools.package-data]
-rxsentinel = ["contracts/*.yml"]
+rxsentinel = ["contracts/*.yml", "claims/*.yml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
