@@ -36,10 +36,10 @@ from rxsentinel.spark.session import Env
 
 log = logging.getLogger("rxsentinel")
 
-TOP_BRANDS = 12
+TOP_BRANDS = 8
 MIN_TREATED = 50
-CONTROL_SAMPLE = 60_000  # never-treated prescribers kept per brand (stratified sample) to fit on the driver
-BOOTSTRAP = 300
+CONTROL_SAMPLE = 25_000  # never-treated prescribers kept per brand (stratified sample) to fit on the driver
+BOOTSTRAP = 200
 
 
 @dataclass(frozen=True)
@@ -67,26 +67,45 @@ def top_paid_brands(payments: DataFrame, drug: DataFrame, n: int = TOP_BRANDS) -
     return [r.brand for r in rows]
 
 
-def build_panel(
-    spark: SparkSession, payments: DataFrame, drug: DataFrame, brand: str, years: list[int], seed: int = 11
-) -> Panel:
-    first, last = min(years), max(years)
-    pay = (
+def stage_inputs(spark: SparkSession, env: Env, payments: DataFrame, drug: DataFrame, brands: list[str]) -> None:
+    """Scan the big tables once for all study brands and keep three small staging tables:
+    prescriber-year totals, claims of the study brands, and each prescriber's first payment per brand."""
+    o = env.layout.ops
+
+    def w(df, n):
+        return df.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(env.table(o, n))
+
+    w(
+        drug.groupBy("npi", "data_year").agg(
+            F.sum("total_claims").alias("all_claims"),
+            F.first("specialty").alias("specialty"),
+            F.first("state").alias("state"),
+        ),
+        "_causal_totals",
+    )
+    w(
+        drug.withColumn("brand", brand_key(F.col("brand_name")))
+        .where(F.col("brand").isin(brands))
+        .groupBy("npi", "data_year", "brand")
+        .agg(F.sum("total_claims").alias("brand_claims")),
+        "_causal_brand_claims",
+    )
+    w(
         payments.where(F.col("product_type_1") == "Drug")
-        .where(brand_key(F.col("product_name_1")) == brand)
-        .groupBy("npi")
-        .agg(F.min("program_year").alias("g"))
+        .withColumn("brand", brand_key(F.col("product_name_1")))
+        .where(F.col("brand").isin(brands))
+        .groupBy("npi", "brand")
+        .agg(F.min("program_year").alias("g")),
+        "_causal_first_payment",
     )
-    totals = drug.groupBy("npi", "data_year").agg(
-        F.sum("total_claims").alias("all_claims"),
-        F.first("specialty").alias("specialty"),
-        F.first("state").alias("state"),
-    )
-    b = (
-        drug.where(brand_key(F.col("brand_name")) == brand)
-        .groupBy("npi", "data_year")
-        .agg(F.sum("total_claims").alias("brand_claims"))
-    )
+
+
+def build_panel(spark: SparkSession, env: Env, brand: str, years: list[int], seed: int = 11) -> Panel:
+    first, last = min(years), max(years)
+    o = env.layout.ops
+    totals = spark.table(env.table(o, "_causal_totals"))
+    b = spark.table(env.table(o, "_causal_brand_claims")).where(F.col("brand") == brand).drop("brand")
+    pay = spark.table(env.table(o, "_causal_first_payment")).where(F.col("brand") == brand).drop("brand")
     # who could plausibly prescribe this brand: specialties where at least 1% of prescribers use it
     uses = (
         totals.join(b, ["npi", "data_year"], "left")
@@ -106,7 +125,6 @@ def build_panel(
     panel = panel.join(full, "npi")
     # valid cohorts need two clean pre-years; drop prescribers first paid in the first two years
     panel = panel.where((F.col("g") == 0) | (F.col("g") >= first + 2)).where(F.col("g") <= last)
-    # baseline prescribing in the first year, coarsened for matching
     base = panel.where(F.col("data_year") == first).select(
         "npi",
         F.when(F.col("y") == 0, "0")
@@ -116,11 +134,10 @@ def build_panel(
         .alias("base_bin"),
     )
     panel = panel.join(base, "npi").withColumn("stratum", F.concat_ws("|", "specialty", "state", "base_bin"))
-    # sample never-treated prescribers (stratified by stratum share) so the panel fits on the driver
-    ctrl_npis = panel.where("g = 0").select("npi", "stratum").distinct()
-    n_ctrl = ctrl_npis.count()
-    frac = min(1.0, CONTROL_SAMPLE / max(n_ctrl, 1))
-    keep = ctrl_npis.sample(False, frac, seed).select("npi").union(panel.where("g > 0").select("npi").distinct())
+    # sample never-treated prescribers so the panel fits on the driver; treated prescribers are all kept
+    ctrl_npis = panel.where("g = 0").select("npi").distinct()
+    frac = min(1.0, CONTROL_SAMPLE / max(ctrl_npis.count(), 1))
+    keep = ctrl_npis.sample(False, frac, seed).union(panel.where("g > 0").select("npi").distinct())
     pdf = panel.join(keep, "npi").select("npi", "data_year", "y", "g", "stratum").toPandas()
     return Panel(brand, pdf)
 
@@ -211,9 +228,10 @@ def run(spark: SparkSession, env: Env | None = None, reps: int = BOOTSTRAP) -> p
     years = sorted(r.data_year for r in drug.select("data_year").distinct().collect())
     brands = top_paid_brands(payments, drug)
     log.info("causal study brands: %s", brands)
+    stage_inputs(spark, env, payments, drug, brands)
     all_gt, all_es = [], []
     for brand in brands:
-        p = build_panel(spark, payments, drug, brand, years)
+        p = build_panel(spark, env, brand, years)
         gt, es = estimate(p, reps)
         log.info("%s: %d prescribers, %d treated", brand, p.df["npi"].nunique(), p.df.loc[p.df.g > 0, "npi"].nunique())
         all_gt.append(gt)

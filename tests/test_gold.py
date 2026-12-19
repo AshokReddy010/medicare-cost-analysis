@@ -211,3 +211,13 @@ def test_public_export_is_deidentified(built, tmp_path_factory):
     from rxsentinel.spark.session import Env
 
     assert _salt(spark, Env()) == _salt(spark, Env())
+
+
+def test_causal_pipeline_runs_end_to_end_on_spark(built):
+    from rxsentinel.spark import causal
+    from rxsentinel.spark.session import Env
+
+    spark, _, _ = built
+    es = causal.run(spark, Env(), reps=5)  # two years only: no valid cohort, so no estimates, and no error
+    assert es.empty or set(es.columns) >= {"e", "att", "brand"}
+    assert spark.catalog.tableExists("rx_ops._causal_totals")
