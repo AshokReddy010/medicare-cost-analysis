@@ -1,0 +1,124 @@
+# Data contracts for every public source RxSentinel ingests.
+#
+# A contract says where a source is found, which years we load, and which columns must be present in the
+# header before a single row is landed. Column names are compared case-insensitively. A missing required
+# column fails the run; unknown extra columns are kept (landing keeps every source column as text) and
+# reported, so a publisher adding a field is visible without breaking the pipeline.
+
+version: 1
+
+sources:
+  partd_prescriber_drug:
+    title: Medicare Part D Prescribers - by Provider and Drug
+    publisher: CMS
+    grain: prescriber NPI x brand name x generic name x year
+    discovery:
+      kind: cms_data_json
+      title_prefix: "Medicare Part D Prescribers - by Provider and Drug"
+    years: [2020, 2021, 2022, 2023, 2024]
+    keys: [Prscrbr_NPI, Brnd_Name, Gnrc_Name]
+    required_columns:
+      - Prscrbr_NPI
+      - Prscrbr_Last_Org_Name
+      - Prscrbr_First_Name
+      - Prscrbr_City
+      - Prscrbr_State_Abrvtn
+      - Prscrbr_Type
+      - Brnd_Name
+      - Gnrc_Name
+      - Tot_Clms
+      - Tot_30day_Fills
+      - Tot_Day_Suply
+      - Tot_Drug_Cst
+      - Tot_Benes
+      - GE65_Sprsn_Flag
+    pii_columns: []
+
+  partd_prescriber:
+    title: Medicare Part D Prescribers - by Provider
+    publisher: CMS
+    grain: prescriber NPI x year
+    discovery:
+      kind: cms_data_json
+      title_prefix: "Medicare Part D Prescribers - by Provider :"
+    years: [2020, 2021, 2022, 2023, 2024]
+    keys: [Prscrbr_NPI]
+    required_columns:
+      - Prscrbr_NPI
+      - Prscrbr_Last_Org_Name
+      - Prscrbr_First_Name
+      - Prscrbr_Crdntls
+      - Prscrbr_Ent_Cd
+      - Prscrbr_City
+      - Prscrbr_State_Abrvtn
+      - Prscrbr_Zip5
+      - Prscrbr_RUCA
+      - Prscrbr_Type
+      - Tot_Clms
+      - Tot_Drug_Cst
+      - Tot_Benes
+      - Brnd_Tot_Clms
+      - Gnrc_Tot_Clms
+      - Opioid_Tot_Clms
+      - Opioid_LA_Tot_Clms
+      - Antbtc_Tot_Clms
+      - Bene_Avg_Risk_Scre
+    pii_columns: [Prscrbr_St1, Prscrbr_St2]
+
+  open_payments_general:
+    title: Open Payments - General Payment Data
+    publisher: CMS
+    grain: one payment record
+    discovery:
+      kind: open_payments_metastore
+      title_suffix: "General Payment Data"
+    years: [2020, 2021, 2022, 2023, 2024]
+    keys: [Record_ID]
+    required_columns:
+      - Change_Type
+      - Covered_Recipient_Type
+      - Covered_Recipient_NPI
+      - Covered_Recipient_Profile_ID
+      - Recipient_State
+      - Applicable_Manufacturer_or_Applicable_GPO_Making_Payment_ID
+      - Applicable_Manufacturer_or_Applicable_GPO_Making_Payment_Name
+      - Total_Amount_of_Payment_USDollars
+      - Date_of_Payment
+      - Number_of_Payments_Included_in_Total_Amount
+      - Form_of_Payment_or_Transfer_of_Value
+      - Nature_of_Payment_or_Transfer_of_Value
+      - Record_ID
+      - Related_Product_Indicator
+      - Indicate_Drug_or_Biological_or_Device_or_Medical_Supply_1
+      - Name_of_Drug_or_Biological_or_Device_or_Medical_Supply_1
+      - Associated_Drug_or_Biological_NDC_1
+      - Program_Year
+    pii_columns:
+      - Recipient_Primary_Business_Street_Address_Line1
+      - Recipient_Primary_Business_Street_Address_Line2
+
+  leie_exclusions:
+    title: OIG List of Excluded Individuals/Entities (LEIE)
+    publisher: HHS OIG
+    grain: one exclusion (current snapshot; reinstated parties are removed by OIG)
+    discovery:
+      kind: static
+      url: https://oig.hhs.gov/exclusions/downloadables/UPDATED.csv
+    years: [snapshot]
+    keys: [NPI, LASTNAME, FIRSTNAME, BUSNAME, EXCLDATE]
+    required_columns:
+      - LASTNAME
+      - FIRSTNAME
+      - BUSNAME
+      - GENERAL
+      - SPECIALTY
+      - NPI
+      - DOB
+      - ADDRESS
+      - CITY
+      - STATE
+      - ZIP
+      - EXCLTYPE
+      - EXCLDATE
+      - REINDATE
+    pii_columns: [DOB, ADDRESS, ZIP]

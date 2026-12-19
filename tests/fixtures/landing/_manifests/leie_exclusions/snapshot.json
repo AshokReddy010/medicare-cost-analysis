@@ -1,0 +1,40 @@
+{
+  "source": "leie_exclusions",
+  "year": "snapshot",
+  "url": "https://oig.hhs.gov/exclusions/downloadables/UPDATED.csv",
+  "source_bytes": 399851,
+  "source_sha256": "b7aea5c6f48c95def1c46ffadefbdc159c4dd849c2baa5e85977866b5571e505",
+  "sample": true,
+  "encoding": "utf-8",
+  "rows": 2313,
+  "columns": [
+    "LASTNAME",
+    "FIRSTNAME",
+    "MIDNAME",
+    "BUSNAME",
+    "GENERAL",
+    "SPECIALTY",
+    "UPIN",
+    "NPI",
+    "DOB",
+    "ADDRESS",
+    "CITY",
+    "STATE",
+    "ZIP",
+    "EXCLTYPE",
+    "EXCLDATE",
+    "REINDATE",
+    "WAIVERDATE",
+    "WVRSTATE"
+  ],
+  "unlisted_columns": [
+    "MIDNAME",
+    "UPIN",
+    "WAIVERDATE",
+    "WVRSTATE"
+  ],
+  "parquet_path": "leie_exclusions/year=snapshot/leie_exclusions_snapshot.parquet",
+  "parquet_bytes": 54817,
+  "landed_at": "2026-12-19T01:49:32Z",
+  "fixture_note": "first ~400 KB of the source; PII columns blanked: ['ADDRESS', 'DOB', 'ZIP']"
+}

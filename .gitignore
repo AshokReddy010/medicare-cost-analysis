@@ -13,3 +13,6 @@ warehouse/dbt_packages/
 warehouse/.user.yml
 logs/
 .venv/
+
+# local data (landed files can contain PII; never commit)
+/data/
