@@ -123,3 +123,11 @@ def test_study_returns_event_studies(client):
     effects = [b["avg_post_att"] for b in s]
     assert effects == sorted(effects, reverse=True)
     assert all(-1 not in [p["event_time"] for p in b["points"]] for b in s)  # the base year is not estimated
+
+
+def test_reason_text_matches_gold():
+    pytest.importorskip("pyspark")
+    from rxsentinel.api.app import REASON_TEXT
+    from rxsentinel.spark.gold import FEATURES
+
+    assert sorted(REASON_TEXT) == sorted(r for _, r in FEATURES.values())
