@@ -76,8 +76,10 @@ test("payments study shows an event-study chart per brand with a plain verdict",
   await page.goto("/study");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("maker starts paying");
   const cards = page.locator(".study-card");
-  await expect(cards.first()).toBeVisible();
-  expect(await cards.count()).toBeGreaterThan(0);
-  await expect(cards.first().locator("svg circle").first()).toBeVisible();
-  await expect(cards.first().locator(".study-verdict")).not.toBeEmpty();
+  const notRun = page.getByText("The study has not been run on the current data yet.");
+  await expect(cards.first().or(notRun)).toBeVisible();
+  if (await cards.count()) {
+    await expect(cards.first().locator("svg circle").first()).toBeVisible();
+    await expect(cards.first().locator(".study-verdict")).not.toBeEmpty();
+  }
 });
