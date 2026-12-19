@@ -34,6 +34,9 @@ FEATURES: dict[str, tuple[float, str]] = {
     "day_supply_per_claim": (0.5, "days supplied per claim far above peers"),
     "payments_usd": (1.0, "industry payments received far above peers"),
 }
+# Heavy-tailed money measures are compared on a log scale: industry payments run from $0 to millions, and on the
+# raw scale a $5,000 speaker fee against a $15 lunch median is "300 MADs" and swamps every other measure.
+LOG_SCALE = {"payments_usd", "cost_per_beneficiary"}
 MIN_PEERS = 30
 MIN_CLAIMS = 50
 Z_CAP = 10.0
@@ -78,9 +81,15 @@ def prescriber_year_features(py: DataFrame, payments: DataFrame) -> DataFrame:
     )
 
 
+def _scale(f: str) -> F.Column:
+    """The scale a feature is compared on (log1p for heavy-tailed money, raw otherwise)."""
+    return F.log1p(F.col(f)) if f in LOG_SCALE else F.col(f)
+
+
 def peer_benchmarks(features: DataFrame) -> DataFrame:
-    """Median and MAD of every feature for specialty × state × year and specialty × national × year."""
-    scored = features.where("scored")
+    """For specialty × state × year and specialty × national × year: raw p50/p90/p99 of every feature (for people),
+    and the median and MAD on the comparison scale (for scoring)."""
+    scored = features.where("scored").select("*", *[_scale(f).alias(f"_s_{f}") for f in FEATURES])
     out = []
     for level, keys in (("state", ["specialty", "state", "data_year"]), ("national", ["specialty", "data_year"])):
         med = scored.groupBy(*keys).agg(
@@ -88,15 +97,18 @@ def peer_benchmarks(features: DataFrame) -> DataFrame:
             *[F.percentile_approx(f, 0.5, 1000).alias(f"{f}_p50") for f in FEATURES],
             *[F.percentile_approx(f, 0.9, 1000).alias(f"{f}_p90") for f in FEATURES],
             *[F.percentile_approx(f, 0.99, 1000).alias(f"{f}_p99") for f in FEATURES],
+            *[F.percentile_approx(f"_s_{f}", 0.5, 1000).alias(f"{f}_smed") for f in FEATURES],
         )
         dev = (
-            scored.join(med.select(*keys, *[f"{f}_p50" for f in FEATURES]), keys)
+            scored.join(med.select(*keys, *[f"{f}_smed" for f in FEATURES]), keys)
             .groupBy(*keys)
             .agg(
                 *[
-                    F.percentile_approx(F.abs(F.col(f) - F.col(f"{f}_p50")), 0.5, 1000).alias(f"{f}_mad")
+                    F.percentile_approx(F.abs(F.col(f"_s_{f}") - F.col(f"{f}_smed")), 0.5, 1000).alias(f"{f}_mad")
                     for f in FEATURES
-                ]
+                ],
+                # fallback spread when more than half the peers share one value (e.g. most received no payments)
+                *[F.avg(F.abs(F.col(f"_s_{f}") - F.col(f"{f}_smed"))).alias(f"{f}_meanad") for f in FEATURES],
             )
         )
         b = med.join(dev, keys).withColumn("peer_level", F.lit(level))
@@ -111,7 +123,7 @@ def score(features: DataFrame, bench: DataFrame) -> DataFrame:
     """Robust z per feature against the state peer group when it has MIN_PEERS, else national specialty peers."""
     st = bench.where(f"peer_level = 'state' and peers >= {MIN_PEERS}")
     nat = bench.where("peer_level = 'national'")
-    stats = ["peers", *[f"{f}_p50" for f in FEATURES], *[f"{f}_mad" for f in FEATURES]]
+    stats = ["peers", *[f"{f}_{k}" for f in FEATURES for k in ("smed", "mad", "meanad")]]
     j = (
         features.where("scored")
         .join(
@@ -128,9 +140,12 @@ def score(features: DataFrame, bench: DataFrame) -> DataFrame:
     use_state = F.col("s_peers").isNotNull()
     z_cols, contrib = [], []
     for f, (w, _) in FEATURES.items():
-        p50 = F.when(use_state, F.col(f"s_{f}_p50")).otherwise(F.col(f"n_{f}_p50"))
+        med = F.when(use_state, F.col(f"s_{f}_smed")).otherwise(F.col(f"n_{f}_smed"))
         mad = F.when(use_state, F.col(f"s_{f}_mad")).otherwise(F.col(f"n_{f}_mad"))
-        z = F.when((mad.isNull()) | (mad == 0), None).otherwise((F.col(f) - p50) / (F.lit(1.4826) * mad))
+        meanad = F.when(use_state, F.col(f"s_{f}_meanad")).otherwise(F.col(f"n_{f}_meanad"))
+        # 1.4826·MAD estimates the SD for normal data; when MAD is 0, 1.2533·(mean absolute deviation) does
+        spread = F.when(mad > 0, F.lit(1.4826) * mad).when(meanad > 0, F.lit(1.2533) * meanad)
+        z = F.when(spread.isNull(), None).otherwise((_scale(f) - med) / spread)
         z_cols.append(z.alias(f"z_{f}"))
         contrib.append((F.least(F.greatest(F.coalesce(z, F.lit(0.0)), F.lit(0.0)), F.lit(Z_CAP)) * w).alias(f"c_{f}"))
     total_w = sum(w for w, _ in FEATURES.values())

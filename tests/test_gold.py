@@ -221,3 +221,15 @@ def test_causal_pipeline_runs_end_to_end_on_spark(built):
     es = causal.run(spark, Env(), reps=5)  # two years only: no valid cohort, so no estimates, and no error
     assert es.empty or set(es.columns) >= {"e", "att", "brand"}
     assert spark.catalog.tableExists("rx_ops._causal_totals")
+
+
+def test_payments_are_scored_even_when_most_peers_received_none(built):
+    spark, outlier, npis = built
+    z = {
+        r.npi: r.z_payments_usd
+        for r in spark.sql(
+            "select npi, z_payments_usd from rx_gold.risk_prescriber_year where data_year = 2023"
+        ).collect()
+    }
+    assert z[outlier] is not None and z[outlier] > 3  # MAD is 0 here; the mean-deviation fallback still scores it
+    assert z[npis[100]] is not None and z[npis[100]] <= 0
