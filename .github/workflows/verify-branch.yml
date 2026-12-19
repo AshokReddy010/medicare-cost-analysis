@@ -35,3 +35,16 @@ jobs:
           echo "${user%@*}" | sed 's/^/::add-mask::/'
       - run: databricks bundle deploy -t dev
       - run: databricks bundle run rxsentinel_causal -t dev
+      - name: Show the exception (one line, login masked above)
+        if: failure()
+        run: |
+          python -m pip install -q "databricks-sdk>=0.38,<0.40"
+          python - <<'PY'
+          from databricks.sdk import WorkspaceClient
+          w = WorkspaceClient()
+          job = next(j for j in w.jobs.list() if j.settings.name.endswith("rxsentinel-causal") and j.settings.name.startswith("[dev"))
+          run = next(iter(w.jobs.list_runs(job_id=job.job_id, limit=1, expand_tasks=True)))
+          for t in run.tasks or []:
+              err = w.jobs.get_run_output(t.run_id).error or ""
+              print("exception:", err.splitlines()[0][:300] if err else "none")
+          PY
