@@ -244,3 +244,15 @@ def test_numbers_cast_safely(spark_env):
     got = [tuple(r) for r in df.select(num("v", "bigint").alias("i"), num("v", "decimal(18,2)").alias("d")).collect()]
     assert [g[0] for g in got] == [9533, 12, None, None, None, None]
     assert [None if g[1] is None else float(g[1]) for g in got] == [9533.0, 12.0, None, None, 4.5, None]
+
+
+def test_silver_rebuilds_only_when_bronze_changes(spark_env, caplog):
+    from rxsentinel.spark import silver
+
+    spark, env, _ = spark_env
+    silver.run(spark, env, "r1", force=True)
+    caplog.set_level("INFO")
+    silver.run(spark, env, "r2")
+    assert "bronze unchanged" in caplog.text
+    states = spark.table(env.table("rx_ops", "silver_state")).count()
+    assert states == 1  # the skipped run did not record a new build

@@ -381,7 +381,12 @@ def export(spark: SparkSession, env: Env) -> None:
     )
     risk_pub.coalesce(4).write.mode("overwrite").parquet(f"{out}/risk_prescriber_year")
 
-    top = risk.where(F.col("risk_rank") <= TOP_DRUG_PRESCRIBERS).select("npi", "data_year")
+    # only prescribers that survived small-cell suppression above, so every drug row has a published prescriber
+    top = (
+        risk.where(F.col("risk_rank") <= TOP_DRUG_PRESCRIBERS)
+        .join(big, ["specialty", "state", "data_year"])
+        .select("npi", "data_year")
+    )
     drugs = (
         spark.table(env.table(g, "fct_prescriber_drug_year"))
         .join(top, ["npi", "data_year"])

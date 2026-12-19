@@ -438,13 +438,37 @@ def _scd2(spark: SparkSession, env: Env, changes: DataFrame) -> None:
          WHERE h.npi IS NULL""")
 
 
-def run(spark: SparkSession, env: Env | None = None, run_id: str | None = None) -> None:
+def _bronze_fingerprint(spark: SparkSession, env: Env) -> str:
+    """What bronze holds right now: every loaded file's checksum. Silver is rebuilt only when this changes."""
+    if not env.exists(spark, env.layout.ops, "load_audit"):
+        return ""
+    rows = (
+        spark.table(env.table(env.layout.ops, "load_audit")).select("source_sha256").orderBy("source_sha256").collect()
+    )
+    import hashlib
+
+    return hashlib.sha256("|".join(r[0] for r in rows).encode()).hexdigest()
+
+
+def run(spark: SparkSession, env: Env | None = None, run_id: str | None = None, force: bool = False) -> None:
     env = env or Env()
     env.ensure_schemas(spark)
     run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    fp = _bronze_fingerprint(spark, env)
+    state_t = env.table(env.layout.ops, "silver_state")
+    if not force and fp and env.exists(spark, env.layout.ops, "silver_state"):
+        last = spark.table(state_t).orderBy(F.desc("built_at")).first()
+        if last is not None and last["bronze_fingerprint"] == fp and env.exists(spark, env.layout.silver, "drug_class"):
+            log.info("bronze unchanged since the last silver build; rebuilding only the legacy migration")
+            apply_legacy_extracts(spark, env)
+            return
     build_exclusions(spark, env, run_id)
     build_prescriber_year(spark, env, run_id)
     build_payments(spark, env, run_id)
     build_prescriber_drug_year(spark, env, run_id)
     build_drug_class(spark, env, run_id)
     apply_legacy_extracts(spark, env)
+    spark.createDataFrame(
+        [(fp, run_id, datetime.now(timezone.utc).replace(tzinfo=None))],
+        "bronze_fingerprint string, run_id string, built_at timestamp",
+    ).write.format("delta").mode("append").saveAsTable(state_t)
