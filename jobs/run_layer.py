@@ -2,12 +2,11 @@
 
 import argparse
 import logging
-import sys
 
 from rxsentinel.spark.session import Env, get_spark
 
 
-def main() -> int:
+def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("layer", choices=["bronze", "silver", "gold"])
     ap.add_argument("--run-id", default=None)
@@ -27,8 +26,7 @@ def main() -> int:
         from rxsentinel.spark import gold
 
         gold.run(spark, env, a.run_id)
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()  # no sys.exit: Databricks' Python task treats SystemExit, even 0, as a failure
