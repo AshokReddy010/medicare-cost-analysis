@@ -1,0 +1,4 @@
+# GitHub language statistics: the dbt docs page is generated (a 3 MB bundled
+# viewer), and SQL is hidden by default because Linguist treats it as data.
+site/dbt-docs.html linguist-generated=true
+*.sql linguist-detectable=true
