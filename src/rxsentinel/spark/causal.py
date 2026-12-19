@@ -170,12 +170,10 @@ def att_gt_wide(wide: pd.DataFrame) -> pd.DataFrame:
 def event_study(gt: pd.DataFrame) -> pd.DataFrame:
     if gt.empty:
         return pd.DataFrame(columns=["e", "att", "n_treated"])
-    gt = gt.assign(w=gt["n_treated"])
-    agg = gt.groupby("e").apply(
-        lambda d: pd.Series({"att": np.average(d["att"], weights=d["w"]), "n_treated": d["n_treated"].sum()}),
-        include_groups=False,
-    )
-    return agg.reset_index()
+    gt = gt.assign(wx=gt["att"] * gt["n_treated"])
+    agg = gt.groupby("e", as_index=False).agg(wx=("wx", "sum"), n_treated=("n_treated", "sum"))
+    agg["att"] = agg["wx"] / agg["n_treated"]  # cohort-size-weighted average of ATT(g, t) at each event time
+    return agg[["e", "att", "n_treated"]]
 
 
 def bootstrap(pdf: pd.DataFrame, reps: int = BOOTSTRAP, seed: int = 3) -> pd.DataFrame:
