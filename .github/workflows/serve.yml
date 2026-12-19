@@ -8,6 +8,8 @@ on:
   workflow_run:
     workflows: [pipeline]
     types: [completed]
+  push:
+    paths: [".github/workflows/serve.yml", "serving/**"]
 
 permissions:
   contents: write
@@ -18,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
