@@ -3,7 +3,7 @@ name: oracle-legacy
 # The legacy-migration track. "setup" builds the Oracle schema and the read-only extract login; "seed" plays
 # the legacy system's yearly loads (ADMIN, simulation only); "extract" is the real pipeline step: an
 # incremental, read-only extract into the Unity Catalog landing volume. A weekly extract also keeps the Always
-# Free database from being stopped for inactivity. Re-running seed for the latest year is a no-op.
+# Free database from being stopped for inactivity. Re-running seed for the latest year is a no-op (setup is idempotent too).
 
 on:
   workflow_dispatch:
