@@ -42,3 +42,15 @@ def test_no_effect_means_interval_covers_zero():
 
 def test_small_cohorts_are_skipped():
     assert att_gt(synthetic(0.01, n_treated=20)).empty
+
+
+def test_bootstrap_is_fast_on_a_large_panel():
+    import time
+
+    from rxsentinel.spark.causal import bootstrap
+
+    big = synthetic(0.01, n_treated=4000, n_control=20000)
+    t = time.time()
+    ci = bootstrap(big, reps=300).set_index("e")
+    assert time.time() - t < 30
+    assert ci.loc[0, "lo"] < 0.01 < ci.loc[0, "hi"]

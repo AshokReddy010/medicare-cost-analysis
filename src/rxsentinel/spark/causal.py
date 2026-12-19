@@ -39,7 +39,8 @@ log = logging.getLogger("rxsentinel")
 TOP_BRANDS = 8
 MIN_TREATED = 50
 CONTROL_SAMPLE = 25_000  # never-treated prescribers kept per brand (stratified sample) to fit on the driver
-BOOTSTRAP = 100
+BOOTSTRAP = 300  # vectorised: seconds per brand
+TREATED_SAMPLE = 40_000
 
 
 @dataclass(frozen=True)
@@ -100,88 +101,147 @@ def stage_inputs(spark: SparkSession, env: Env, payments: DataFrame, drug: DataF
     )
 
 
-def build_panel(spark: SparkSession, env: Env, brand: str, years: list[int], seed: int = 11) -> Panel:
+def build_wide(spark: SparkSession, env: Env, brands: list[str], years: list[int], seed: int = 11) -> pd.DataFrame:
+    """All brands' panels in one Spark pass, already one row per brand × prescriber with a column per year.
+
+    Eligible prescribers are in specialties where at least 1% use the brand; the panel is balanced (present every
+    year); cohorts need two clean pre-years; never-treated controls and very large treated groups are sampled
+    deterministically (hash of NPI) so the result fits on the driver."""
     first, last = min(years), max(years)
     o = env.layout.ops
     totals = spark.table(env.table(o, "_causal_totals"))
-    b = spark.table(env.table(o, "_causal_brand_claims")).where(F.col("brand") == brand).drop("brand")
-    pay = spark.table(env.table(o, "_causal_first_payment")).where(F.col("brand") == brand).drop("brand")
-    # who could plausibly prescribe this brand: specialties where at least 1% of prescribers use it
-    uses = (
-        totals.join(b, ["npi", "data_year"], "left")
-        .groupBy("specialty")
-        .agg(F.avg(F.when(F.col("brand_claims") > 0, 1.0).otherwise(0.0)).alias("use_rate"))
+    bc = spark.table(env.table(o, "_causal_brand_claims"))
+    pay = spark.table(env.table(o, "_causal_first_payment"))
+    full = totals.groupBy("npi").agg(F.count("*").alias("n")).where(F.col("n") == len(years)).select("npi")
+    t = totals.join(full, "npi")
+    spec_n = t.where(F.col("data_year") == first).groupBy("specialty").agg(F.count("*").alias("spec_n"))
+    users = (
+        bc.join(t.select("npi", "data_year", "specialty"), ["npi", "data_year"])
+        .where(F.col("data_year") == first)
+        .groupBy("brand", "specialty")
+        .agg(F.countDistinct("npi").alias("users"))
     )
-    specs = uses.where("use_rate >= 0.01").select("specialty")
+    eligible = (
+        users.join(spec_n, "specialty").where(F.col("users") / F.col("spec_n") >= 0.01).select("brand", "specialty")
+    )
     panel = (
-        totals.join(specs, "specialty")
-        .join(b, ["npi", "data_year"], "left")
+        t.join(eligible, "specialty")
+        .join(bc, ["npi", "data_year", "brand"], "left")
         .withColumn("y", F.coalesce(F.col("brand_claims"), F.lit(0)) / F.col("all_claims"))
-        .join(pay, "npi", "left")
+        .join(pay, ["npi", "brand"], "left")
         .withColumn("g", F.coalesce(F.col("g"), F.lit(0)))
+        .where((F.col("g") == 0) | ((F.col("g") >= first + 2) & (F.col("g") <= last)))
     )
-    # balanced panel: present in every year (entry and exit would otherwise move the means)
-    full = panel.groupBy("npi").agg(F.count("*").alias("n")).where(F.col("n") == len(years)).select("npi")
-    panel = panel.join(full, "npi")
-    # valid cohorts need two clean pre-years; drop prescribers first paid in the first two years
-    panel = panel.where((F.col("g") == 0) | (F.col("g") >= first + 2)).where(F.col("g") <= last)
-    base = panel.where(F.col("data_year") == first).select(
-        "npi",
-        F.when(F.col("y") == 0, "0")
-        .when(F.col("y") <= 0.01, "<=1%")
-        .when(F.col("y") <= 0.05, "1-5%")
-        .otherwise(">5%")
-        .alias("base_bin"),
+    wide = (
+        panel.groupBy("brand", "npi", "g", "specialty", "state")
+        .pivot("data_year", list[bool | float | int | str](years))
+        .agg(F.first("y"))
     )
-    panel = panel.join(base, "npi").withColumn("stratum", F.concat_ws("|", "specialty", "state", "base_bin"))
-    # sample never-treated prescribers so the panel fits on the driver; treated prescribers are all kept
-    ctrl_npis = panel.where("g = 0").select("npi").distinct()
-    frac = min(1.0, CONTROL_SAMPLE / max(ctrl_npis.count(), 1))
-    keep = ctrl_npis.sample(False, frac, seed).union(panel.where("g > 0").select("npi").distinct())
-    pdf = panel.join(keep, "npi").select("npi", "data_year", "y", "g", "stratum").toPandas()
-    return Panel(brand, pdf)
+    wide = wide.withColumn(
+        "base_bin",
+        F.when(F.col(str(first)) == 0, "0")
+        .when(F.col(str(first)) <= 0.01, "<=1%")
+        .when(F.col(str(first)) <= 0.05, "1-5%")
+        .otherwise(">5%"),
+    ).withColumn("stratum", F.concat_ws("|", "specialty", "state", "base_bin"))
+    counts = {
+        (r.brand, r.treated): r.n
+        for r in wide.groupBy("brand", (F.col("g") > 0).alias("treated"))
+        .count()
+        .withColumnRenamed("count", "n")
+        .collect()
+    }
+    keep = F.lit(False)
+    for b in brands:
+        for treated, cap in ((False, CONTROL_SAMPLE), (True, TREATED_SAMPLE)):
+            n = counts.get((b, treated), 0)
+            frac = min(1.0, cap / n) if n else 0.0
+            cond = (F.col("brand") == b) & ((F.col("g") > 0) if treated else (F.col("g") == 0))
+            keep = keep | (cond & ((F.abs(F.hash("npi", F.lit(seed))) % 1_000_000) < int(frac * 1_000_000)))
+    out = wide.where(keep).select("brand", "npi", "g", "stratum", *[F.col(str(y)).alias(f"y{y}") for y in years])
+    return out.toPandas()
 
 
 def to_wide(pdf: pd.DataFrame) -> pd.DataFrame:
-    return pdf.pivot_table(index=["npi", "g", "stratum"], columns="data_year", values="y").reset_index()
+    """Long (npi, data_year, y, g, stratum) -> one row per prescriber with y<year> columns."""
+    w = pdf.pivot_table(index=["npi", "g", "stratum"], columns="data_year", values="y").reset_index()
+    w.columns = [f"y{c}" if isinstance(c, (int, np.integer)) else c for c in w.columns]
+    return w
+
+
+def _years(wide: pd.DataFrame) -> list[int]:
+    return sorted(int(c[1:]) for c in wide.columns if isinstance(c, str) and c.startswith("y") and c[1:].isdigit())
+
+
+def _cohorts(wide: pd.DataFrame) -> list[dict]:
+    """Per cohort: treated and control outcome matrices (rows = prescribers, cols = years) and control strata."""
+    years = _years(wide)
+    y = wide[[f"y{t}" for t in years]].to_numpy(dtype=float)
+    g = wide["g"].to_numpy()
+    strata = wide["stratum"].astype("category")
+    codes = strata.cat.codes.to_numpy()
+    ctrl = g == 0
+    out = []
+    for gg in sorted(x for x in np.unique(g) if x > 0):
+        if gg - 1 not in years:
+            continue
+        tr = g == gg
+        tr_codes = codes[tr]
+        share = np.bincount(tr_codes, minlength=len(strata.cat.categories)) / max(tr.sum(), 1)
+        cmask = ctrl & (share[codes] > 0)
+        if tr.sum() < MIN_TREATED or not cmask.any():
+            continue
+        out.append(
+            {
+                "g": int(gg),
+                "base": years.index(gg - 1),
+                "years": years,
+                "y_tr": y[tr],
+                "y_c": y[cmask],
+                "c_codes": codes[cmask],
+                "share": share,
+            }
+        )
+    return out
+
+
+def _att(c: dict, tr_idx: np.ndarray | None = None, c_idx: np.ndarray | None = None) -> np.ndarray:
+    """ATT(g, t) for every year t of one cohort; controls reweighted to the treated strata (CEM weights)."""
+    y_tr = c["y_tr"] if tr_idx is None else c["y_tr"][tr_idx]
+    y_c = c["y_c"] if c_idx is None else c["y_c"][c_idx]
+    codes = c["c_codes"] if c_idx is None else c["c_codes"][c_idx]
+    b = c["base"]
+    n_s = np.bincount(codes, minlength=len(c["share"]))
+    w = np.where(n_s[codes] > 0, c["share"][codes] / np.maximum(n_s[codes], 1), 0.0)
+    d_tr = (y_tr - y_tr[:, [b]]).mean(axis=0)
+    d_c = ((y_c - y_c[:, [b]]) * w[:, None]).sum(axis=0) / max(w.sum(), 1e-12)
+    return d_tr - d_c
+
+
+def att_gt_wide(wide: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for c in _cohorts(wide):
+        att = _att(c)
+        for i, t in enumerate(c["years"]):
+            if i == c["base"]:
+                continue
+            rows.append(
+                {
+                    "g": c["g"],
+                    "t": t,
+                    "e": t - c["g"],
+                    "att": float(att[i]),
+                    "n_treated": len(c["y_tr"]),
+                    "n_control": len(c["y_c"]),
+                    "treated_base_mean": float(c["y_tr"][:, c["base"]].mean()),
+                }
+            )
+    return pd.DataFrame(rows)
 
 
 def att_gt(pdf: pd.DataFrame) -> pd.DataFrame:
     """Group-time effects with never-treated controls reweighted to each cohort's strata (CEM weights)."""
     return att_gt_wide(to_wide(pdf))
-
-
-def att_gt_wide(wide: pd.DataFrame) -> pd.DataFrame:
-    years = sorted(c for c in wide.columns if isinstance(c, (int, np.integer)))
-    out = []
-    ctrl = wide[wide["g"] == 0]
-    for g in sorted(x for x in wide["g"].unique() if x > 0):
-        tr = wide[wide["g"] == g]
-        base = g - 1
-        if base not in years:
-            continue
-        strata_w = tr["stratum"].value_counts(normalize=True)
-        c = ctrl[ctrl["stratum"].isin(strata_w.index)]
-        if len(tr) < MIN_TREATED or c.empty:
-            continue
-        cw = c["stratum"].map(strata_w) / c.groupby("stratum")["stratum"].transform("count")
-        for t in years:
-            if t == base:
-                continue
-            d_tr = (tr[t] - tr[base]).mean()
-            d_c = np.average(c[t] - c[base], weights=cw)
-            out.append(
-                {
-                    "g": int(g),
-                    "t": int(t),
-                    "e": int(t - g),
-                    "att": float(d_tr - d_c),
-                    "n_treated": len(tr),
-                    "n_control": len(c),
-                    "treated_base_mean": float(tr[base].mean()),
-                }
-            )
-    return pd.DataFrame(out)
 
 
 def event_study(gt: pd.DataFrame) -> pd.DataFrame:
@@ -193,64 +253,83 @@ def event_study(gt: pd.DataFrame) -> pd.DataFrame:
     return agg[["e", "att", "n_treated"]]
 
 
-def bootstrap(pdf: pd.DataFrame, reps: int = BOOTSTRAP, seed: int = 3) -> pd.DataFrame:
-    """Prescriber-clustered bootstrap of the event-study curve: each draw resamples whole prescribers (rows of
-    the wide panel), so a prescriber's years stay together."""
+def bootstrap_wide(wide: pd.DataFrame, reps: int = BOOTSTRAP, seed: int = 3) -> pd.DataFrame:
+    """Prescriber-clustered bootstrap (resampling treated prescribers within each cohort and control prescribers),
+    vectorised with NumPy: hundreds of replicates take seconds."""
     rng = np.random.default_rng(seed)
-    wide = to_wide(pdf)
-    draws = []
-    for _ in range(reps):
-        sample = wide.iloc[rng.integers(0, len(wide), len(wide))]
-        es = event_study(att_gt_wide(sample.reset_index(drop=True)))
-        if not es.empty:
-            draws.append(es.set_index("e")["att"])
-    if not draws:
+    cohorts = _cohorts(wide)
+    if not cohorts:
         return pd.DataFrame(columns=["e", "lo", "hi"])
-    m = pd.concat(draws, axis=1)
-    return pd.DataFrame({"e": m.index, "lo": m.quantile(0.025, axis=1).values, "hi": m.quantile(0.975, axis=1).values})
+    draws: dict[int, list[float]] = {}
+    for _ in range(reps):
+        num: dict[int, float] = {}
+        den: dict[int, float] = {}
+        for c in cohorts:
+            n_t, n_c = len(c["y_tr"]), len(c["y_c"])
+            att = _att(c, rng.integers(0, n_t, n_t), rng.integers(0, n_c, n_c))
+            for i, t in enumerate(c["years"]):
+                if i == c["base"]:
+                    continue
+                e = t - c["g"]
+                num[e] = num.get(e, 0.0) + att[i] * n_t
+                den[e] = den.get(e, 0.0) + n_t
+        for e in num:
+            draws.setdefault(e, []).append(num[e] / den[e])
+    es = sorted(draws)
+    return pd.DataFrame(
+        {
+            "e": es,
+            "lo": [float(np.quantile(draws[e], 0.025)) for e in es],
+            "hi": [float(np.quantile(draws[e], 0.975)) for e in es],
+        }
+    )
+
+
+def bootstrap(pdf: pd.DataFrame, reps: int = BOOTSTRAP, seed: int = 3) -> pd.DataFrame:
+    return bootstrap_wide(to_wide(pdf), reps, seed)
+
+
+def estimate_wide(brand: str, wide: pd.DataFrame, reps: int = BOOTSTRAP) -> tuple[pd.DataFrame, pd.DataFrame]:
+    gt = att_gt_wide(wide)
+    es = event_study(gt)
+    if es.empty:
+        return gt.assign(brand=brand), es.assign(brand=brand)
+    es = es.merge(bootstrap_wide(wide, reps), on="e", how="left").assign(brand=brand)
+    return gt.assign(brand=brand), es
 
 
 def estimate(panel: Panel, reps: int = BOOTSTRAP) -> tuple[pd.DataFrame, pd.DataFrame]:
-    gt = att_gt(panel.df)
-    es = event_study(gt)
-    if es.empty:
-        return gt.assign(brand=panel.brand), es.assign(brand=panel.brand)
-    ci = bootstrap(panel.df, reps)
-    es = es.merge(ci, on="e", how="left").assign(brand=panel.brand)
-    return gt.assign(brand=panel.brand), es
+    return estimate_wide(panel.brand, to_wide(panel.df), reps)
 
 
 def run(spark: SparkSession, env: Env | None = None, reps: int = BOOTSTRAP) -> pd.DataFrame:
+    import time
+
     env = env or Env()
     s, g = env.layout.silver, env.layout.gold
     payments = spark.table(env.table(s, "payments"))
     drug = spark.table(env.table(s, "prescriber_drug_year"))
     years = sorted(r.data_year for r in drug.select("data_year").distinct().collect())
+    t0 = time.time()
     brands = top_paid_brands(payments, drug)
-    log.info("causal study brands: %s", brands)
+    log.info("causal study brands: %s (%.0fs)", brands, time.time() - t0)
     stage_inputs(spark, env, payments, drug, brands)
+    log.info("inputs staged (%.0fs)", time.time() - t0)
+    wide_all = build_wide(spark, env, brands, years)
+    log.info("panels built: %d rows (%.0fs)", len(wide_all), time.time() - t0)
     all_gt, all_es = [], []
-    for brand in brands:
-        import time
-
-        t0 = time.time()
-        p = build_panel(spark, env, brand, years)
-        t1 = time.time()
-        gt, es = estimate(p, reps)
-        log.info("%s: panel %.0fs, estimate %.0fs", brand, t1 - t0, time.time() - t1)
-        log.info("%s: %d prescribers, %d treated", brand, p.df["npi"].nunique(), p.df.loc[p.df.g > 0, "npi"].nunique())
+    for brand, wide in wide_all.groupby("brand"):
+        gt, es = estimate_wide(str(brand), wide.drop(columns="brand").reset_index(drop=True), reps)
+        log.info("%s: %d prescribers, %d treated (%.0fs)", brand, len(wide), int((wide.g > 0).sum()), time.time() - t0)
         all_gt.append(gt)
         all_es.append(es)
     es_all = pd.concat(all_es, ignore_index=True) if all_es else pd.DataFrame()
     gt_all = pd.concat(all_gt, ignore_index=True) if all_gt else pd.DataFrame()
     if not es_all.empty:
-        spark.createDataFrame(es_all).write.format("delta").mode("overwrite").option(
-            "overwriteSchema", "true"
-        ).saveAsTable(env.table(g, "causal_event_study"))
-        spark.createDataFrame(gt_all).write.format("delta").mode("overwrite").option(
-            "overwriteSchema", "true"
-        ).saveAsTable(env.table(g, "causal_att_gt"))
-        for name in ("causal_event_study", "causal_att_gt"):
+        for df, name in ((es_all, "causal_event_study"), (gt_all, "causal_att_gt")):
+            spark.createDataFrame(df).write.format("delta").mode("overwrite").option(
+                "overwriteSchema", "true"
+            ).saveAsTable(env.table(g, name))
             spark.table(env.table(g, name)).coalesce(1).write.mode("overwrite").parquet(
                 f"{env.volume_root}/exports/public/{name}"
             )
