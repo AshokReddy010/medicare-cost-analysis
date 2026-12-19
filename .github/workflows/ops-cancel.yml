@@ -1,0 +1,30 @@
+name: ops-cancel
+
+# Cancel every active run of the Databricks job (used when a deployment makes a queued run obsolete).
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/ops-cancel.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q "databricks-sdk>=0.38,<0.40"
+      - env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+        run: |
+          python - <<'PY'
+          from databricks.sdk import WorkspaceClient
+          w = WorkspaceClient()
+          for j in w.jobs.list(name="rxsentinel-pipeline"):
+              w.jobs.cancel_all_runs(job_id=j.job_id, all_queued_runs=True)
+              print("cancelled active and queued runs of job", j.job_id)
+          PY
