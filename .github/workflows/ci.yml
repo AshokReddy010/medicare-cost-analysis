@@ -82,7 +82,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: |
-          pip install "apache-airflow==2.10.3" "apache-airflow-providers-databricks==6.13.0" pytest \
+          pip install "apache-airflow==2.10.3" apache-airflow-providers-databricks pytest \
             --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.3/constraints-3.12.txt"
           pip install -e . --no-deps && pip install pyyaml duckdb pyarrow
       - run: airflow db migrate >/dev/null && pytest tests/test_dag.py -p no:warnings

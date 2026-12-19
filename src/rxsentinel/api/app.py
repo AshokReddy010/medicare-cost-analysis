@@ -292,9 +292,17 @@ def study() -> dict[str, Any]:
     est = rows("select * from mart_causal order by brand, event_time")
     brands: dict[str, dict[str, Any]] = {}
     for r in est:
-        b = brands.setdefault(r["brand"], {
-            "brand": r["brand"], "avg_post_att": r["avg_post_att"], "all_post_above_zero": r["all_post_above_zero"],
-            "pre_trend_flag": r["pre_trend_flag"], "n_treated": r["brand_n_treated"], "points": []})
+        b = brands.setdefault(
+            r["brand"],
+            {
+                "brand": r["brand"],
+                "avg_post_att": r["avg_post_att"],
+                "all_post_above_zero": r["all_post_above_zero"],
+                "pre_trend_flag": r["pre_trend_flag"],
+                "n_treated": r["brand_n_treated"],
+                "points": [],
+            },
+        )
         b["points"].append({k: r[k] for k in ("event_time", "att", "lo", "hi", "n_treated")})
     ordered = sorted(brands.values(), key=lambda b: -(b["avg_post_att"] or 0))
     return {"brands": ordered}

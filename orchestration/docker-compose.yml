@@ -5,7 +5,7 @@ services:
     command: standalone
     environment:
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      _PIP_ADDITIONAL_REQUIREMENTS: "apache-airflow-providers-databricks==6.13.0 -e /opt/rxsentinel"
+      _PIP_ADDITIONAL_REQUIREMENTS: "apache-airflow-providers-databricks -e /opt/rxsentinel"  # version pinned by the image constraints
       AIRFLOW_CONN_DATABRICKS_DEFAULT: "databricks://:${DATABRICKS_TOKEN}@${DATABRICKS_HOST_NO_SCHEME}"
     volumes:
       - ./dags:/opt/airflow/dags
