@@ -34,7 +34,7 @@ def render(data: Path) -> str:
     top = f["top_drg_spreads"][0]
     hi = f["highest_charge_ratio_hospitals"][0]
     lines = [
-        f"## What the data shows ({first['year']}–{y})",
+        f"### What the data shows ({first['year']}–{y})",
         "",
         f"- **Hospitals bill about {last['charge_ratio']:.1f}× what they are paid.** In {y}, {last['hospitals']:,} hospitals "
         f"billed Medicare ${last['charge_ratio']:.2f} in covered charges for every $1 of payment, up from "
