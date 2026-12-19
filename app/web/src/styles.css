@@ -314,3 +314,11 @@ footer.foot div { max-width: 1280px; margin: 0 auto; display: flex; gap: 24px; f
 .study-verdict.up { color: var(--ink); font-weight: 600; }
 .study-verdict.none { color: var(--muted); }
 .study-verdict.doubt { color: var(--far); }
+
+/* keep the masthead on one line on laptop widths */
+@media (max-width: 1500px) {
+  .brand small { display: none; }
+  .mast-in { gap: 18px; }
+  .years button { padding: 5px 8px; font-size: var(--step--1); }
+  .search input { width: 180px; }
+}

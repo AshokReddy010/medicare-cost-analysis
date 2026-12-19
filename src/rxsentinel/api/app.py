@@ -202,9 +202,10 @@ def prescriber(prescriber_id: str, year: int | None = None) -> dict[str, Any]:
     for f, m in FEATURES.items():
         peers = rows(
             f"select median({f}) as p50, quantile_cont({f}, 0.9) as p90, quantile_cont({f}, 0.99) as p99, "
-            f"avg(case when {f} < ? then 1.0 else 0.0 end) as pct from mart_prescriber_year "
+            f"avg(case when {f} is null then null when {f} < ? then 1.0 when {f} = ? then 0.5 else 0.0 end) as pct "
+            f"from mart_prescriber_year "
             f"where data_year = ? and specialty = ? and state = ?",
-            [current[f], y, current["specialty"], current["state"]],
+            [current[f], current[f], y, current["specialty"], current["state"]],
         )
         p = peers[0] if peers else {}
         features.append(
