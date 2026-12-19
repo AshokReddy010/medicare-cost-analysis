@@ -1,0 +1,21 @@
+name: probe
+on:
+  push:
+    branches: ["probe/**"]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sfL https://data.cms.gov/data.json -o dj.json
+          python3 - <<'PY'
+          import json
+          c=json.load(open("dj.json"))
+          for d in c["dataset"]:
+              t=d.get("title","")
+              if "ynthetic" in t:
+                  print("TITLE:",t, "| modified:", d.get("modified"))
+                  for x in d.get("distribution",[]):
+                      x=x.get("data",x)
+                      print("   ", x.get("title"), x.get("mediaType") or x.get("format"), x.get("downloadURL") or x.get("accessURL"))
+          PY
