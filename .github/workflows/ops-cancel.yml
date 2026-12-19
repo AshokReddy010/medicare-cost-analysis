@@ -25,7 +25,7 @@ jobs:
           from databricks.sdk import WorkspaceClient
           w = WorkspaceClient()
           import os
-          keep_newest = os.environ.get("KEEP_NEWEST", "1") == "1"
+          keep_newest = os.environ.get("KEEP_NEWEST", "0") == "1"  # default: cancel everything active
           for j in w.jobs.list(name="rxsentinel-pipeline"):
               runs = [r for r in w.jobs.list_runs(job_id=j.job_id, active_only=True)]
               runs.sort(key=lambda r: r.start_time or 0, reverse=True)
