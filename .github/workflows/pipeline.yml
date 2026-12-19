@@ -34,8 +34,11 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install wheel
       - uses: databricks/setup-cli@main
-        with:
-          version: 0.240.0
+      - name: Mask the workspace login in logs (public repo)
+        run: |
+          user=$(databricks current-user me --output json | jq -r .userName)
+          echo "::add-mask::$user"
+          echo "${user%@*}" | sed 's/^/::add-mask::/'
       - run: databricks bundle validate -t prod
       - run: databricks bundle deploy -t prod
       - run: databricks bundle run rxsentinel_pipeline -t prod
