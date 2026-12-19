@@ -51,8 +51,23 @@ resources:
           spark_python_task:
             python_file: ./jobs/run_layer.py
             parameters: [governance]
+
+    # The payments study is slow (bootstrap per brand) and changes rarely, so it runs as its own job and never
+    # holds up the daily scores.
+    rxsentinel_causal:
+      name: rxsentinel-causal
+      max_concurrent_runs: 1
+      timeout_seconds: 10800
+      environments:
+        - environment_key: default
+          spec:
+            client: "3"
+            dependencies:
+              - ./dist/*.whl
+              - scikit-learn>=1.5
+              - pyyaml>=6
+      tasks:
         - task_key: causal
-          depends_on: [{ task_key: gold }]
           environment_key: default
           spark_python_task:
             python_file: ./jobs/run_layer.py

@@ -8,6 +8,8 @@ on:
   workflow_run:
     workflows: [pipeline]
     types: [completed]
+  schedule:
+    - cron: "23 11 * * *" # daily: picks up payments-study results that finish after the pipeline
   push:
     paths: [".github/workflows/serve.yml", "serving/**"]
 

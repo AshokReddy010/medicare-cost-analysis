@@ -42,3 +42,5 @@ jobs:
       - run: databricks bundle validate -t prod
       - run: databricks bundle deploy -t prod
       - run: databricks bundle run rxsentinel_pipeline -t prod
+      - name: Start the payments study (runs on its own; serve picks the results up on its daily run)
+        run: databricks bundle run rxsentinel_causal -t prod --no-wait

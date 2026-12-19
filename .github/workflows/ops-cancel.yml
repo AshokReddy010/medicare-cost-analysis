@@ -1,6 +1,6 @@
 name: ops-cancel
 
-# Cancel every active run of the Databricks job (used when a deployment makes a queued run obsolete).
+# Cancel obsolete runs of the Databricks job, keeping the newest (used when a deployment makes a run obsolete).
 on:
   workflow_dispatch:
   push:

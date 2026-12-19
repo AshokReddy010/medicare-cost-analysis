@@ -39,7 +39,7 @@ log = logging.getLogger("rxsentinel")
 TOP_BRANDS = 8
 MIN_TREATED = 50
 CONTROL_SAMPLE = 25_000  # never-treated prescribers kept per brand (stratified sample) to fit on the driver
-BOOTSTRAP = 200
+BOOTSTRAP = 100
 
 
 @dataclass(frozen=True)
@@ -231,8 +231,13 @@ def run(spark: SparkSession, env: Env | None = None, reps: int = BOOTSTRAP) -> p
     stage_inputs(spark, env, payments, drug, brands)
     all_gt, all_es = [], []
     for brand in brands:
+        import time
+
+        t0 = time.time()
         p = build_panel(spark, env, brand, years)
+        t1 = time.time()
         gt, es = estimate(p, reps)
+        log.info("%s: panel %.0fs, estimate %.0fs", brand, t1 - t0, time.time() - t1)
         log.info("%s: %d prescribers, %d treated", brand, p.df["npi"].nunique(), p.df.loc[p.df.g > 0, "npi"].nunique())
         all_gt.append(gt)
         all_es.append(es)
