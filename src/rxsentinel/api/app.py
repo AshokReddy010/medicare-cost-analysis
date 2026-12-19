@@ -95,26 +95,15 @@ def health() -> dict[str, Any]:
 
 @app.get("/api/meta")
 def meta() -> dict[str, Any]:
+    def kind(k: str, order: str) -> list[str]:
+        return [r["value"] for r in rows(f"select value from mart_meta where kind = ? order by {order}", [k])]
+
     return {
         "years": [r["data_year"] for r in rows("select data_year from mart_year_summary order by 1")],
-        "specialties": [
-            r["specialty"]
-            for r in rows(
-                "select specialty from mart_prescriber_year group by 1 having count(*) >= 30 order by count(*) desc"
-            )
-        ],
-        "states": [
-            r["state"]
-            for r in rows("select distinct state from mart_prescriber_year where state is not null order by 1")
-        ],
+        "specialties": kind("specialty", "n desc, value"),
+        "states": kind("state", "value"),
         "features": FEATURES,
-        "reasons": [
-            r["reason"]
-            for r in rows(
-                "select distinct trim(unnest(string_split(reasons, ';'))) as reason from mart_prescriber_year "
-                "where reasons is not null order by 1"
-            )
-        ],
+        "reasons": kind("reason", "value"),
     }
 
 

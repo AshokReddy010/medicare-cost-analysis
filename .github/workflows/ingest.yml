@@ -14,8 +14,6 @@ on:
         default: false
   schedule:
     - cron: "17 9 4 * *" # 4th of each month, 09:17 UTC
-  push:
-    paths: [".github/workflows/ingest.yml"]
 
 permissions:
   contents: read
