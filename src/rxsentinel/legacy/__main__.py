@@ -40,7 +40,11 @@ def setup() -> None:  # pragma: no cover - needs a database
     except Exception as e:  # noqa: BLE001
         if not str(e).startswith(IGNORABLE):
             raise
-        cur.execute(f'ALTER USER {EXTRACT_USER} IDENTIFIED BY "{pw}"')  # keep it in step with the secret
+        try:
+            cur.execute(f'ALTER USER {EXTRACT_USER} IDENTIFIED BY "{pw}"')  # keep it in step with the secret
+        except Exception as e2:  # noqa: BLE001
+            if not str(e2).startswith("ORA-28007"):  # same password as before: nothing to change
+                raise
     for g in EXTRACT_GRANTS:
         cur.execute(g)
     con.commit()
