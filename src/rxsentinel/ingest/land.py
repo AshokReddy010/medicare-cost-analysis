@@ -69,64 +69,130 @@ class RejectLimitError(RuntimeError):
     pass
 
 
+def scan_utf8(path: Path, chunk: int = 64 * 1024 * 1024) -> tuple[int, int]:
+    """(invalid bytes, valid non-ASCII characters) when ``path`` is read as UTF-8."""
+    import codecs
+
+    dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    bad = good = 0
+    with path.open("rb") as f:
+        while data := f.read(chunk):
+            text = dec.decode(data)
+            bad += text.count("\ufffd")
+            good += sum(1 for ch in text if ord(ch) > 127) - text.count("\ufffd")
+    return bad, good
+
+
+def repair_utf8(path: Path, chunk: int = 64 * 1024 * 1024) -> int:
+    """Rewrite ``path`` replacing invalid UTF-8 bytes with U+FFFD, streaming. Returns the number replaced."""
+    import codecs
+
+    tmp = path.with_suffix(path.suffix + ".utf8")
+    dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    replaced = 0
+    with path.open("rb") as src, tmp.open("w", encoding="utf-8", newline="") as dst:
+        while data := src.read(chunk):
+            text = dec.decode(data)
+            replaced += text.count("\ufffd")
+            dst.write(text)
+        tail = dec.decode(b"", final=True)
+        replaced += tail.count("\ufffd")
+        dst.write(tail)
+    tmp.replace(path)
+    return replaced
+
+
+def _convert(con: duckdb.DuckDBPyConnection, csv_path: Path, tmp: Path, extra: str, encoding: str) -> tuple[int, int]:
+    """One DuckDB pass. Returns (distinct rejected lines, of which invalid encoding)."""
+    con.execute("SET preserve_insertion_order = false")
+    src = (
+        f"read_csv('{csv_path.as_posix()}', header = true, all_varchar = true, delim = ',', quote = '\"', "
+        f"escape = '\"', strict_mode = true, encoding = '{encoding}', sample_size = -1, "
+        "store_rejects = true, rejects_table = 'rx_rejects', rejects_scan = 'rx_scan')"
+    )
+    con.execute(
+        f"COPY (SELECT *, {extra} FROM {src}) TO '{tmp.as_posix()}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 500000)"
+    )
+    got = con.execute(
+        "SELECT count(DISTINCT line), count(DISTINCT line) FILTER (error_type = 'INVALID ENCODING') FROM rx_rejects"
+    ).fetchone()
+    return (int(got[0]), int(got[1])) if got else (0, 0)
+
+
 def csv_to_parquet(csv_path: Path, out: Path, lineage: dict[str, str], rejects_out: Path) -> tuple[int, int, str]:
     """Convert with every column as VARCHAR. A line that cannot be parsed (wrong column count, broken quoting)
     is not dropped silently: it is written to ``rejects_out`` with its line number, error and raw text, and the
-    run fails if there are more than a handful. Falls back to Latin-1 only when the problem is the encoding.
+    run fails if there are more than a handful.
+
+    Encoding: CMS files are UTF-8, but a release can carry a stray byte (the 2020 Part D drug file has one). If
+    the file has no valid non-ASCII UTF-8 at all it is treated as Latin-1. Otherwise, or if Latin-1 does not
+    parse, the few invalid bytes are replaced with U+FFFD so the row is kept and the damage stays visible; the
+    manifest then records ``utf-8 (repaired N bytes)``.
 
     Returns (rows, rejected_rows, encoding)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".parquet.tmp")
     extra = ", ".join(f"'{v.replace(chr(39), chr(39) * 2)}' AS {k}" for k, v in lineage.items())
-    for encoding in ("utf-8", "latin-1"):
+
+    def attempt(encoding: str) -> tuple[duckdb.DuckDBPyConnection, int, int]:
         con = duckdb.connect()
         try:
-            con.execute("SET preserve_insertion_order = false")
-            src = (
-                f"read_csv('{csv_path.as_posix()}', header = true, all_varchar = true, delim = ',', quote = '\"', "
-                f"escape = '\"', strict_mode = true, encoding = '{encoding}', sample_size = -1, "
-                "store_rejects = true, rejects_table = 'rx_rejects', rejects_scan = 'rx_scan')"
-            )
-            con.execute(
-                f"COPY (SELECT *, {extra} FROM {src}) TO '{tmp.as_posix()}' "
-                "(FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 500000)"
-            )
-            rejected = con.execute(
-                "SELECT count(DISTINCT line), count(DISTINCT line) FILTER (error_type = 'INVALID ENCODING') FROM rx_rejects"
-            ).fetchone()
-            n_rej, n_enc = (int(x) for x in rejected) if rejected else (0, 0)
-            if n_enc and encoding == "utf-8":
-                log.warning("%s: %d line(s) are not valid UTF-8; reading as Latin-1", csv_path.name, n_enc)
-                tmp.unlink(missing_ok=True)
-                continue
-            got = con.execute(f"SELECT count(*) FROM read_parquet('{tmp.as_posix()}')").fetchone()
-            rows = int(got[0]) if got else 0
-            if n_rej:
-                rejects_out.parent.mkdir(parents=True, exist_ok=True)
-                con.execute(
-                    "COPY (SELECT line, byte_position, column_name, CAST(error_type AS VARCHAR) AS error_type, "
-                    f"error_message, csv_line FROM rx_rejects QUALIFY row_number() OVER (PARTITION BY line ORDER BY column_idx) = 1 "
-                    f"ORDER BY line) TO '{rejects_out.as_posix()}' (FORMAT parquet)"
-                )
-                sample = con.execute(
-                    "SELECT line, CAST(error_type AS VARCHAR), error_message FROM rx_rejects ORDER BY line LIMIT 3"
-                ).fetchall()
-                log.warning(
-                    "%s: %d malformed line(s) set aside in %s, e.g. %s", csv_path.name, n_rej, rejects_out.name, sample
-                )
-                if n_rej > MAX_REJECT_ROWS or n_rej > max(1, rows * MAX_REJECT_SHARE):
-                    tmp.unlink(missing_ok=True)
-                    raise RejectLimitError(
-                        f"{csv_path.name}: {n_rej} malformed lines out of {rows:,}; refusing to land"
-                    )
-            tmp.replace(out)
-            return rows, n_rej, encoding
-        except duckdb.Error as e:
-            tmp.unlink(missing_ok=True)
-            raise RuntimeError(f"{csv_path}: could not convert to Parquet ({str(e).splitlines()[0]})") from e
-        finally:
+            n_rej, n_enc = _convert(con, csv_path, tmp, extra, encoding)
+        except duckdb.Error:
             con.close()
-    raise RuntimeError(f"{csv_path}: could not convert to Parquet in UTF-8 or Latin-1")
+            tmp.unlink(missing_ok=True)
+            raise
+        return con, n_rej, n_enc
+
+    label = "utf-8"
+    try:
+        con, n_rej, n_enc = attempt("utf-8")
+        if n_enc:
+            con.close()
+            tmp.unlink(missing_ok=True)
+            bad, good = scan_utf8(csv_path)
+            latin_ok = False
+            if good == 0:
+                try:
+                    con, n_rej, n_enc = attempt("latin-1")
+                    label, latin_ok = "latin-1", True
+                    log.warning("%s: not UTF-8; read as Latin-1", csv_path.name)
+                except duckdb.Error:
+                    pass
+            if not latin_ok:
+                if bad > MAX_REJECT_ROWS:
+                    raise RuntimeError(f"{csv_path.name}: {bad} invalid UTF-8 bytes; refusing to guess the encoding")
+                fixed = repair_utf8(csv_path)
+                log.warning("%s: replaced %d invalid UTF-8 byte(s) with U+FFFD", csv_path.name, fixed)
+                con, n_rej, n_enc = attempt("utf-8")
+                label = f"utf-8 (repaired {fixed} bytes)"
+    except duckdb.Error as e:
+        raise RuntimeError(f"{csv_path}: could not convert to Parquet ({str(e).splitlines()[0]})") from e
+
+    try:
+        got = con.execute(f"SELECT count(*) FROM read_parquet('{tmp.as_posix()}')").fetchone()
+        rows = int(got[0]) if got else 0
+        if n_rej:
+            rejects_out.parent.mkdir(parents=True, exist_ok=True)
+            con.execute(
+                "COPY (SELECT line, byte_position, column_name, CAST(error_type AS VARCHAR) AS error_type, "
+                "error_message, csv_line FROM rx_rejects "
+                "QUALIFY row_number() OVER (PARTITION BY line ORDER BY column_idx) = 1 "
+                f"ORDER BY line) TO '{rejects_out.as_posix()}' (FORMAT parquet)"
+            )
+            sample = con.execute(
+                "SELECT line, CAST(error_type AS VARCHAR), error_message FROM rx_rejects ORDER BY line LIMIT 3"
+            ).fetchall()
+            log.warning(
+                "%s: %d malformed line(s) set aside in %s, e.g. %s", csv_path.name, n_rej, rejects_out.name, sample
+            )
+            if n_rej > MAX_REJECT_ROWS or n_rej > max(1, rows * MAX_REJECT_SHARE):
+                tmp.unlink(missing_ok=True)
+                raise RejectLimitError(f"{csv_path.name}: {n_rej} malformed lines out of {rows:,}; refusing to land")
+        tmp.replace(out)
+        return rows, n_rej, label
+    finally:
+        con.close()
 
 
 def land(

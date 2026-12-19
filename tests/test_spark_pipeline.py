@@ -52,7 +52,7 @@ def test_bronze_loads_each_file_once(spark_env):
     assert all(n > 0 for n in first.values()), first
     assert bronze.run(spark, env) == {s: 0 for s in first}, "a second run must load nothing"
     audit = spark.table(env.table("rx_ops", "load_audit")).count()
-    assert audit == 4
+    assert audit == 5
 
 
 def test_silver_types_and_quarantines(spark_env):

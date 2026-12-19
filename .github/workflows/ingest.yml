@@ -44,6 +44,11 @@ jobs:
           - { source: partd_prescriber_drug, year: "2022" }
           - { source: partd_prescriber_drug, year: "2023" }
           - { source: partd_prescriber_drug, year: "2024" }
+          - { source: partd_geo_drug, year: "2020" }
+          - { source: partd_geo_drug, year: "2021" }
+          - { source: partd_geo_drug, year: "2022" }
+          - { source: partd_geo_drug, year: "2023" }
+          - { source: partd_geo_drug, year: "2024" }
           - { source: open_payments_general, year: "2020" }
           - { source: open_payments_general, year: "2021" }
           - { source: open_payments_general, year: "2022" }

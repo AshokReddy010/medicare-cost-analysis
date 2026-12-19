@@ -22,6 +22,7 @@ from rxsentinel.ingest.land import land
 
 YEAR = {
     "partd_prescriber_drug": 2024,
+    "partd_geo_drug": 2024,
     "partd_prescriber": 2024,
     "open_payments_general": 2024,
     "leie_exclusions": "snapshot",

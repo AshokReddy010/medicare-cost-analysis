@@ -124,3 +124,142 @@ class _Con:
 def test_seed_refuses_to_go_back_in_time():
     with pytest.raises(SeedOrderError, match="older"):
         apply_year(_Con(latest=2023), 2021, [])
+
+
+class _FakeOracle:
+    """Answers just enough SQL for extract() and apply_year(), recording every statement."""
+
+    def __init__(self, hi=None, provider_rows=None, latest_year=0):
+        from datetime import datetime as dt
+
+        self.hi = hi or dt(2022, 1, 15, 2)
+        self.provider_rows = provider_rows or []
+        self.latest_year = latest_year
+        self.sql: list[str] = []
+        self.committed = self.rolled_back = 0
+        self.description = None
+        self._result: list = []
+        self.rowcount = 0
+        self._provider_count = iter([10, 12])
+
+    def cursor(self):
+        return self
+
+    def commit(self):
+        self.committed += 1
+
+    def rollback(self):
+        self.rolled_back += 1
+
+    def execute(self, sql, *args, **kw):
+        self.sql.append(" ".join(sql.split()))
+        s = self.sql[-1]
+        self.description, self._result = None, []
+        if s.startswith("SELECT GREATEST"):
+            self._result = [(self.hi,)]
+        elif "FROM RX_LEGACY.PROVIDER WHERE" in s:
+            cols = [
+                "PROVIDER_ID",
+                "NPI",
+                "ENTITY_CD",
+                "LAST_ORG_NAME",
+                "FIRST_NAME",
+                "MIDDLE_INITIAL",
+                "CREDENTIALS",
+                "SPECIALTY_ID",
+                "SPECIALTY_SRC",
+                "ACTIVE_FLAG",
+                "CREATED_TS",
+                "LAST_UPDATED_TS",
+            ]
+            self.description = [(c,) for c in cols]
+            self._result = list(self.provider_rows)
+        elif "FROM RX_LEGACY.PROVIDER_LOCATION WHERE" in s:
+            self.description = [(c,) for c in ["PROVIDER_ID", "CITY", "STATE_CD", "ZIP5", "LAST_UPDATED_TS"]]
+        elif "FROM RX_LEGACY.SPECIALTY" in s and s.startswith("SELECT SPECIALTY_ID"):
+            self.description = [(c,) for c in ["SPECIALTY_ID", "SPECIALTY_DESC", "CREATED_TS"]]
+        elif "STANDARD_HASH" in s:
+            self._result = [(2, 2, 1, 12345)]
+        elif "MAX(DATA_YEAR)" in s:
+            self._result = [(self.latest_year,)]
+        elif s.startswith("SELECT COUNT(*) FROM RX_LEGACY.PROVIDER"):
+            self._result = [(next(self._provider_count),)]
+        elif s.startswith("MERGE INTO RX_LEGACY.PROVIDER t"):
+            self.rowcount = 5
+        elif s.startswith("UPDATE RX_LEGACY.PROVIDER"):
+            self.rowcount = 1
+        elif s.startswith("MERGE INTO RX_LEGACY.PROVIDER_LOCATION"):
+            self.rowcount = 4
+
+    def executemany(self, sql, rows):
+        self.sql.append(f"EXECUTEMANY {len(rows)}")
+
+    def fetchone(self):
+        return self._result[0]
+
+    def fetchmany(self, n):
+        out, self._result = self._result[:n], self._result[n:]
+        return out
+
+
+def test_extract_writes_typed_files_manifest_and_watermark(tmp_path):
+    import json
+    from datetime import datetime as dt
+
+    import pyarrow.parquet as pq
+
+    from rxsentinel.legacy.extract import extract, state_path
+
+    row = (
+        1,
+        "1234567893",
+        "I",
+        "Smith",
+        "A",
+        None,
+        "MD",
+        3,
+        "Claim-Specialty",
+        "Y",
+        dt(2021, 1, 15, 2),
+        dt(2022, 1, 15, 2),
+    )
+    con = _FakeOracle(provider_rows=[row])
+    m = extract(con, tmp_path, "2021-01-15T02:00:00")
+    assert m is not None and m.watermark_to == "2022-01-15T02:00:00"
+    assert m.rows == {"provider": 1, "provider_location": 0, "specialty": 0}
+    assert m.reconciliation == {"rows": 2, "distinct_npi": 2, "active": 1, "checksum": 12345}
+    assert con.sql[0] == "SET TRANSACTION READ ONLY" and con.rolled_back == 1
+    empty = pq.read_table(tmp_path / m.files["provider_location"])
+    assert empty.num_rows == 0 and str(empty.schema.field("LAST_UPDATED_TS").type) == "timestamp[us]"
+    assert json.loads(state_path(tmp_path).read_text())["watermark"] == "2022-01-15T02:00:00"
+
+
+def test_extract_with_no_changes_writes_nothing(tmp_path):
+    from datetime import datetime as dt
+
+    from rxsentinel.legacy.extract import extract
+
+    assert extract(_FakeOracle(hi=dt(2021, 1, 15, 2)), tmp_path, "2021-01-15T02:00:00") is None
+    assert not any(tmp_path.iterdir())
+
+
+def test_apply_year_stages_merges_and_commits_once():
+    con = _FakeOracle(latest_year=2021)
+    rows = [
+        {"Prscrbr_NPI": "1234567893"},
+        {"Prscrbr_NPI": "1234567893"},
+        {"Prscrbr_NPI": ""},
+        {"Prscrbr_NPI": "1003000126"},
+    ]
+    counts = apply_year(con, 2022, rows, batch=1)
+    assert counts == {"staged": 2, "inserted": 2, "updated": 3, "deactivated": 1, "locations_changed": 4}
+    assert con.committed == 1
+    assert sum(s.startswith("EXECUTEMANY") for s in con.sql) == 2  # duplicate and blank NPIs never staged
+
+
+def test_legacy_cli_requires_a_command():
+    from rxsentinel.legacy.__main__ import main
+
+    with pytest.raises(SystemExit):
+        main([])

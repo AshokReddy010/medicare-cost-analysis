@@ -65,6 +65,29 @@ sources:
       - Bene_Avg_Risk_Scre
     pii_columns: [Prscrbr_St1, Prscrbr_St2]
 
+  partd_geo_drug:
+    title: Medicare Part D Prescribers - by Geography and Drug
+    publisher: CMS
+    grain: geography level x geography x brand name x generic name x year
+    discovery:
+      kind: cms_data_json
+      title_prefix: "Medicare Part D Prescribers - by Geography and Drug"
+    years: [2020, 2021, 2022, 2023, 2024]
+    keys: [Prscrbr_Geo_Lvl, Prscrbr_Geo_Cd, Brnd_Name, Gnrc_Name]
+    required_columns:
+      - Prscrbr_Geo_Lvl
+      - Prscrbr_Geo_Cd
+      - Brnd_Name
+      - Gnrc_Name
+      - Tot_Prscrbrs
+      - Tot_Clms
+      - Tot_Drug_Cst
+      - Opioid_Drug_Flag
+      - Opioid_LA_Drug_Flag
+      - Antbtc_Drug_Flag
+      - Antpsyct_Drug_Flag
+    pii_columns: []
+
   open_payments_general:
     title: Open Payments - General Payment Data
     publisher: CMS

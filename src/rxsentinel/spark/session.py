@@ -34,7 +34,12 @@ def get_spark(app: str = "rxsentinel") -> SparkSession:
         .config("spark.ui.enabled", "false")
         .config("spark.sql.shuffle.partitions", "4")
         .config("spark.sql.session.timeZone", "UTC")
-        .config("spark.driver.extraJavaOptions", f"-Dderby.system.home={warehouse}/derby")
+        .config(
+            "spark.driver.extraJavaOptions",
+            # Arrow (pandas UDFs) needs these on Java 17+
+            f"-Dderby.system.home={warehouse}/derby --add-opens=java.base/java.nio=ALL-UNNAMED "
+            "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED -Dio.netty.tryReflectionSetAccessible=true",
+        )
     )
     return configure_spark_with_delta_pip(b).getOrCreate()
 

@@ -151,6 +151,30 @@ def build_prescriber_year(spark: SparkSession, env: Env, run_id: str) -> DataFra
     return spark.table(env.table(env.layout.silver, "prescriber_year"))
 
 
+def build_drug_class(spark: SparkSession, env: Env, run_id: str) -> DataFrame:
+    """One row per brand × generic name with CMS's own drug-class flags (opioid, long-acting opioid, antibiotic,
+    antipsychotic), taken from the national rows of the geography file; the newest year wins."""
+    b = latest_load(spark, env, "partd_geo_drug").where(F.col("Prscrbr_Geo_Lvl") == "National")
+
+    def flag(c: str) -> F.Column:
+        return F.trim(F.col(c)) == "Y"
+
+    df = b.select(
+        text("Brnd_Name").alias("brand_name"),
+        text("Gnrc_Name").alias("generic_name"),
+        F.col("_source_year").cast("int").alias("data_year"),
+        flag("Opioid_Drug_Flag").alias("is_opioid"),
+        flag("Opioid_LA_Drug_Flag").alias("is_opioid_long_acting"),
+        flag("Antbtc_Drug_Flag").alias("is_antibiotic"),
+        flag("Antpsyct_Drug_Flag").alias("is_antipsychotic"),
+        num("Tot_Prscrbrs", "bigint").alias("national_prescribers"),
+    )
+    df = apply_rules(spark, env, df, "drug_class", [Rule("drug_named", "generic_name is not null", 0.001)], run_id)
+    df, _ = dedupe(df, ["brand_name", "generic_name"], F.col("data_year").desc())
+    _write(df, env, "drug_class")
+    return spark.table(env.table(env.layout.silver, "drug_class"))
+
+
 # --- Open Payments ---------------------------------------------------------------------------------------
 
 PAYMENT_RULES = [
@@ -298,6 +322,7 @@ def reconcile(spark: SparkSession, env: Env, expected: dict[str, int]) -> dict[s
         "sum(case when active_flag = 'Y' then 1 else 0 end) as active",
         f"{spark_checksum_expr()} as checksum",
     ).first()
+    assert got is not None
     actual = {k: int(got[k] or 0) for k in ("rows", "distinct_npi", "active", "checksum")}
     if actual != {k: int(expected[k]) for k in actual}:
         raise QualityError(f"Oracle migration does not reconcile: Oracle reported {expected}, silver has {actual}")
@@ -407,4 +432,5 @@ def run(spark: SparkSession, env: Env | None = None, run_id: str | None = None) 
     build_prescriber_year(spark, env, run_id)
     build_payments(spark, env, run_id)
     build_prescriber_drug_year(spark, env, run_id)
+    build_drug_class(spark, env, run_id)
     apply_legacy_extracts(spark, env)

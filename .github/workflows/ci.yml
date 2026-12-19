@@ -22,7 +22,7 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy src
-      - run: pytest --cov=medicare --cov=rxsentinel --cov-report=term-missing --cov-fail-under=75
+      - run: pytest --ignore=tests/test_spark_pipeline.py --ignore=tests/test_gold.py --cov=medicare --cov=rxsentinel --cov-report=term-missing --cov-fail-under=75
       - name: Build the sdist and wheel (proves the package metadata is valid)
         if: matrix.python == '3.12'
         run: python -m pip install build && python -m build
@@ -42,4 +42,4 @@ jobs:
           distribution: temurin
           java-version: "17"
       - run: python -m pip install -e ".[dev,pipeline]"
-      - run: pytest tests/test_spark_pipeline.py tests/test_legacy.py -p no:warnings
+      - run: pytest tests/test_spark_pipeline.py tests/test_gold.py tests/test_legacy.py -p no:warnings

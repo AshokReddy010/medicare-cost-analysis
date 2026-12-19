@@ -35,6 +35,7 @@
   ],
   "parquet_path": "leie_exclusions/year=snapshot/leie_exclusions_snapshot.parquet",
   "parquet_bytes": 54817,
-  "landed_at": "2026-12-19T01:49:32Z",
+  "landed_at": "2026-12-19T02:10:37Z",
+  "rejected_rows": 0,
   "fixture_note": "first ~400 KB of the source; PII columns blanked: ['ADDRESS', 'DOB', 'ZIP']"
 }

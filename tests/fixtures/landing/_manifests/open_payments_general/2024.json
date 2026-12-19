@@ -175,6 +175,7 @@
   ],
   "parquet_path": "open_payments_general/year=2024/open_payments_general_2024.parquet",
   "parquet_bytes": 66075,
-  "landed_at": "2026-12-19T01:49:31Z",
+  "landed_at": "2026-12-19T02:10:36Z",
+  "rejected_rows": 0,
   "fixture_note": "first ~400 KB of the source; PII columns blanked: ['Recipient_Primary_Business_Street_Address_Line1', 'Recipient_Primary_Business_Street_Address_Line2']"
 }

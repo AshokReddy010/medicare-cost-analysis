@@ -48,6 +48,7 @@ def apply_rules(
     total = checked.count()
     if total:
         fails = checked.select(*[F.sum(F.when(~F.col(f"_ok_{i}"), 1).otherwise(0)) for i in range(len(rules))]).first()
+        assert fails is not None
         for i, r in enumerate(rules):
             n = int(fails[i] or 0)
             if n:
@@ -113,6 +114,7 @@ def run_suite(spark: SparkSession, env: Env, df: DataFrame, suite: Suite, run_id
     rows = []
     for r in result.results:
         cfg = r.expectation_config
+        assert cfg is not None
         rows.append(
             (
                 run_id,

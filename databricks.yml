@@ -1,0 +1,53 @@
+# Databricks Asset Bundle: the RxSentinel pipeline as one serverless job (bronze -> silver -> gold).
+# Deployed from GitHub Actions with the DATABRICKS_HOST / DATABRICKS_TOKEN secrets; nothing is clicked in the UI.
+bundle:
+  name: rxsentinel
+
+artifacts:
+  rxsentinel_wheel:
+    type: whl
+    build: python -m pip wheel --no-deps -w dist .
+    path: .
+
+resources:
+  jobs:
+    rxsentinel_pipeline:
+      name: rxsentinel-pipeline
+      max_concurrent_runs: 1
+      timeout_seconds: 14400
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+            dependencies:
+              - ./dist/*.whl
+              - great-expectations==1.20.0
+              - scikit-learn>=1.5
+              - pyyaml>=6
+      tasks:
+        - task_key: bronze
+          environment_key: default
+          spark_python_task:
+            python_file: ./jobs/run_layer.py
+            parameters: [bronze]
+        - task_key: silver
+          depends_on: [{ task_key: bronze }]
+          environment_key: default
+          spark_python_task:
+            python_file: ./jobs/run_layer.py
+            parameters: [silver, --run-id, "{{job.run_id}}"]
+        - task_key: gold
+          depends_on: [{ task_key: silver }]
+          environment_key: default
+          spark_python_task:
+            python_file: ./jobs/run_layer.py
+            parameters: [gold, --run-id, "{{job.run_id}}"]
+
+targets:
+  dev:
+    default: true
+    mode: development
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}

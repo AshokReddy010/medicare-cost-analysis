@@ -74,7 +74,13 @@ def server() -> Iterator[str]:
 
 def test_contracts_load_and_cover_every_source():
     c = load_contracts()
-    assert set(c) == {"partd_prescriber_drug", "partd_prescriber", "open_payments_general", "leie_exclusions"}
+    assert set(c) == {
+        "partd_prescriber_drug",
+        "partd_prescriber",
+        "partd_geo_drug",
+        "open_payments_general",
+        "leie_exclusions",
+    }
     for contract in c.values():
         assert contract.keys and contract.required_columns
         assert set(contract.keys) <= set(contract.required_columns)
@@ -216,3 +222,14 @@ def test_unity_catalog_layout_names():
     assert lay.volume_root == "/Volumes/workspace/rx_landing/files"
     assert lay.table(lay.gold, "risk_prescriber_year") == "workspace.rx_gold.risk_prescriber_year"
     assert lay.schemas == ["rx_landing", "rx_bronze", "rx_silver", "rx_gold", "rx_ops"]
+
+
+def test_land_repairs_a_few_invalid_utf8_bytes_and_keeps_the_row(server, tmp_path):
+    body = LEIE.encode().replace(b"JANE", b"JA\xffNE")  # one stray byte in an otherwise UTF-8 file
+    _Handler.files["/stray.csv"] = body + '"X","Ü","","","","","","","","","","","","","20200101","","",""\n'.encode()
+    m = land(load_contracts()["leie_exclusions"], "snapshot", f"{server}/stray.csv", tmp_path / "w", tmp_path / "o")
+    assert m.rows == 3 and m.rejected_rows == 0 and m.encoding == "utf-8 (repaired 1 bytes)"
+    names = (
+        duckdb.connect().execute(f"select FIRSTNAME from read_parquet('{tmp_path / 'o' / m.parquet_path}')").fetchall()
+    )
+    assert ("JA\ufffdNE",) in names and ("Ü",) in names

@@ -43,6 +43,7 @@
   ],
   "parquet_path": "partd_prescriber_drug/year=2024/partd_prescriber_drug_2024.parquet",
   "parquet_bytes": 82882,
-  "landed_at": "2026-12-19T01:49:29Z",
+  "landed_at": "2026-12-19T02:10:32Z",
+  "rejected_rows": 0,
   "fixture_note": "first ~400 KB of the source; PII columns blanked: []"
 }

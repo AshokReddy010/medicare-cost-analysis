@@ -22,7 +22,13 @@ from rxsentinel.spark.session import Env
 
 log = logging.getLogger("rxsentinel")
 
-FILE_SOURCES = ["partd_prescriber_drug", "partd_prescriber", "open_payments_general", "leie_exclusions"]
+FILE_SOURCES = [
+    "partd_prescriber_drug",
+    "partd_prescriber",
+    "partd_geo_drug",
+    "open_payments_general",
+    "leie_exclusions",
+]
 AUDIT = "load_audit"
 
 
