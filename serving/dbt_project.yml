@@ -1,3 +1,4 @@
+# Serving marts for the RxSentinel web app (DuckDB), built from the public gold export.
 name: rxsentinel_serving
 version: "2.0.0"
 config-version: 2
