@@ -1,0 +1,21 @@
+/// Which analyst (by sign-in email) may see which states: drives the dynamic row-level security role.
+table AnalystStates
+
+	column email
+		dataType: string
+		summarizeBy: none
+		sourceColumn: email
+
+	column state
+		dataType: string
+		summarizeBy: none
+		sourceColumn: state
+
+	partition AnalystStates = m
+		mode: import
+		source =
+				#table(type table [email = text, state = text], {
+					{"analyst.tx@example.org", "TX"},
+					{"analyst.tx@example.org", "OK"},
+					{"analyst.ca@example.org", "CA"}
+				})

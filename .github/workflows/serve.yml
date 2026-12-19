@@ -52,7 +52,8 @@ jobs:
           PY
           gh release view serving-data >/dev/null 2>&1 || gh release create serving-data --title "Serving data" \
             --notes "De-identified serving database for the RxSentinel app. Rebuilt automatically by the serve workflow." --prerelease
-          gh release upload serving-data data/serving.duckdb --clobber
+          (cd data && zip -qr public-export.zip public)  # the same de-identified tables, for Power BI / Tableau
+          gh release upload serving-data data/serving.duckdb data/public-export.zip --clobber
       - name: Redeploy the web app
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_RX }}

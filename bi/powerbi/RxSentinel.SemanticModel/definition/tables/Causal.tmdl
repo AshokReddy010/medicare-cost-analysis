@@ -1,0 +1,46 @@
+/// Event-study estimates: change in the paid brand's share of claims by years since first payment.
+table Causal
+
+	column brand
+		dataType: string
+		summarizeBy: none
+		sourceColumn: brand
+
+	column e
+		dataType: int64
+		formatString: #,0
+		summarizeBy: sum
+		sourceColumn: e
+
+	column att
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: att
+
+	column lo
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: lo
+
+	column hi
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: hi
+
+	column n_treated
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: n_treated
+
+
+	partition Causal = m
+		mode: import
+		source =
+				let
+				Files = Folder.Files(DataFolder & "\causal_event_study"),
+				Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
+				Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
+				Kept = Table.SelectColumns(Combined, {"brand", "e", "att", "lo", "hi", "n_treated"}),
+				Typed = Table.TransformColumnTypes(Kept, {{"brand", type text}, {"e", Int64.Type}, {"att", type number}, {"lo", type number}, {"hi", type number}, {"n_treated", type number}})
+			in
+				Typed

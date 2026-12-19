@@ -1,0 +1,8 @@
+/// Dynamic row-level security: an analyst sees only the states mapped to their sign-in in AnalystStates.
+/// Mirrors the Unity Catalog row filter rx_ops.risk_row_filter on the governed tables.
+role 'State analyst'
+	modelPermission: read
+
+	tablePermission Risk = Risk[state] IN CALCULATETABLE ( VALUES ( AnalystStates[state] ), AnalystStates[email] = USERPRINCIPALNAME () )
+
+	tablePermission AnalystStates = AnalystStates[email] = USERPRINCIPALNAME ()

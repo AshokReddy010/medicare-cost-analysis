@@ -1,0 +1,15 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+
+/// Folder holding the unzipped public export (public-export.zip from the serving-data release).
+expression DataFolder = "C:\RxSentinel\public" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+ref table Risk
+ref table Validation
+ref table Causal
+ref table AnalystStates
+
+ref role 'State analyst'
+ref role 'Integrity investigator'
