@@ -153,5 +153,8 @@ beneficiaries, so this module is about doing the payer work correctly, not about
 Known limits: claims run to early 2023, so the measurement year is 2022; no deaths or institutional (long-term care)
 status exist in the synthetic files; risk-adjustable diagnoses are taken from inpatient, outpatient and physician
 claims without CMS's CPT/HCPCS acceptability filter; about 20% of synthetic Part D fills carry NDCs that RxNav cannot
-resolve and stay unclassified.
+resolve and stay unclassified. The HL7 validator also surfaced a source defect: about 245,000 diagnosis rows (2.9%)
+end in the ICD-10-CM placeholder "X" (T74.32X instead of T74.32XA), which is never a complete code. They map to no
+payment HCC, so scores are unaffected; a dbt warning counts them and the validator reports them separately from
+export defects.
 

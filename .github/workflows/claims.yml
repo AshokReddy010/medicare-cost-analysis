@@ -105,8 +105,14 @@ jobs:
           for (s, w, t), n in kinds.most_common(25):
               print(f"{n:6d} {s:8s} {w} :: {t}")
           print("validator issues by severity:", sev)
-          json.dump({"files": len(outcomes), "issues": sev}, open("data/claims/fhir_validation_summary.json", "w"))
-          raise SystemExit(1 if sev.get("error", 0) + sev.get("fatal", 0) else 0)
+          # "Unknown code" errors come from the source data itself (incomplete ICD-10-CM codes such as T74.32X,
+          # retired NDCs); they are counted and reported. Any other error is a defect in the export and fails.
+          source = sum(n for (s, w, t), n in kinds.items() if s == "error" and t.startswith("Unknown code"))
+          export_errors = sum(n for (s, w, t), n in kinds.items() if s in ("error", "fatal") and not t.startswith("Unknown code"))
+          summary = {"files": len(outcomes), "issues": sev, "source_code_errors": source, "export_errors": export_errors}
+          print(summary)
+          json.dump(summary, open("data/claims/fhir_validation_summary.json", "w"))
+          raise SystemExit(1 if export_errors else 0)
           PY
 
       - name: Summary
