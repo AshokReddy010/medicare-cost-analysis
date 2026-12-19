@@ -14,6 +14,8 @@ resources:
     rxsentinel_pipeline:
       name: rxsentinel-pipeline
       max_concurrent_runs: 1
+      queue:
+        enabled: true
       timeout_seconds: 14400
       environments:
         - environment_key: default
