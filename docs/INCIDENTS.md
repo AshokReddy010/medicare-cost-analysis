@@ -56,3 +56,21 @@ changes that year were in the usual range: 39,732 specialty, 61,120 city, 10,254
 table but is deliberately not a tracked attribute of the SCD2 history (`silver.TRACKED`), so the code-set change did
 not create 1.2 million false versions of prescriber history. The finding is recorded here so the spike is not
 mistaken for a data problem, and the extract-size history in `rx_ops.legacy_extract_audit` makes the next one visible.
+
+## 5. A causal study that reported "no effect" because of movers (2026-12-19)
+
+**What happened.** The first complete run of the payments study published an estimate of exactly zero, with no
+interval, for all eight brands. The study page then told visitors "no change we can distinguish from zero" for every
+brand, which was not a finding at all.
+
+**Why.** The panel was reshaped to one row per doctor with a column per year, grouping by doctor, specialty and state.
+Doctors who moved state or were re-classified during 2020–2024 were split into several partial rows with empty
+years. The estimator's aggregation skipped the missing values instead of failing, so missing data turned into
+"zero effect". The local tests passed because no synthetic doctor ever moved.
+
+**What changed.** Specialty and state are fixed at each doctor's first year; the panel is reshaped in pandas and the
+study raises an error on any missing outcome rather than estimating around it. The Spark test now includes doctors who
+move, and it fails on the old code (450 missing outcome values) and passes on the new one.
+
+**Lesson.** An estimator that cannot see the data must refuse to answer, not answer zero. Silent NaN-skipping in an
+aggregation is a correctness bug, not a convenience.
