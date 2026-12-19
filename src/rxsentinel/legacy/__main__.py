@@ -78,12 +78,13 @@ def extract_cmd(out: Path, publish: bool) -> None:  # pragma: no cover
         from rxsentinel.uc import Layout, client, ensure_layout, publish_tree
 
         ensure_layout()
+        from databricks.sdk.errors import NotFound
+
         try:
             resp = client().files.download(f"{Layout().volume_root}/_state/{SOURCE}.json")
             previous = json.loads(resp.contents.read())["watermark"]
-        except Exception as e:  # noqa: BLE001 - NotFound on the first run
-            if "NOT_FOUND" not in str(e).upper() and "does not exist" not in str(e):
-                raise
+        except NotFound:
+            previous = None  # first extract
     elif state_path(out).exists():
         previous = json.loads(state_path(out).read_text())["watermark"]
     m = extract(db.extractor(), out, previous)

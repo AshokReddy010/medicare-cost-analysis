@@ -36,7 +36,7 @@ log = logging.getLogger("rxsentinel")
 def npi_is_valid(col: str) -> str:
     """Spark SQL that is TRUE when ``col`` is a 10-digit NPI with a correct check digit (Luhn over '80840' +
     the first nine digits; the prefix contributes a constant 24)."""
-    d = [f"cast(substr({col}, {i}, 1) as int)" for i in range(1, 11)]
+    d = [f"try_cast(substr({col}, {i}, 1) as int)" for i in range(1, 11)]
 
     def dbl(x: str) -> str:
         return f"(case when 2*{x} > 9 then 2*{x} - 9 else 2*{x} end)"
@@ -46,9 +46,21 @@ def npi_is_valid(col: str) -> str:
 
 
 def num(col: str, kind: str = "double") -> F.Column:
-    """Cast published numbers (text) to a type; blank and CMS suppression markers become NULL."""
+    """Cast published numbers (text) to a type; blank and CMS suppression markers become NULL.
+
+    try_cast, so one malformed value becomes NULL (and is then caught by a rule) instead of failing the run under
+    ANSI mode. Whole numbers published as '9533.0' are read through DOUBLE so they still cast to an integer."""
     c = F.trim(F.col(col))
-    return F.when(c.isNull() | (c == "") | c.isin("*", "#"), None).otherwise(c.cast(kind))
+    clean = F.when(c.isNull() | (c == "") | c.isin("*", "#"), None).otherwise(c)
+    if kind in ("int", "bigint"):
+        d = F.expr(f"try_cast({_q(col)} as double)")
+        d = F.when(clean.isNull(), None).otherwise(d)
+        return F.when(d == F.floor(d), d.cast(kind))
+    return F.when(clean.isNull(), None).otherwise(F.expr(f"try_cast(trim({_q(col)}) as {kind})"))
+
+
+def _q(col: str) -> str:
+    return f"`{col}`"
 
 
 def text(col: str) -> F.Column:
@@ -86,7 +98,7 @@ def build_prescriber_drug_year(spark: SparkSession, env: Env, run_id: str) -> Da
     b = latest_load(spark, env, "partd_prescriber_drug")
     df = b.select(
         text("Prscrbr_NPI").alias("npi"),
-        F.col("_source_year").cast("int").alias("data_year"),
+        F.expr("try_cast(_source_year as int)").alias("data_year"),
         text("Brnd_Name").alias("brand_name"),
         text("Gnrc_Name").alias("generic_name"),
         text("Prscrbr_Type").alias("specialty"),
@@ -122,7 +134,7 @@ def build_prescriber_year(spark: SparkSession, env: Env, run_id: str) -> DataFra
     b = latest_load(spark, env, "partd_prescriber")
     df = b.select(
         text("Prscrbr_NPI").alias("npi"),
-        F.col("_source_year").cast("int").alias("data_year"),
+        F.expr("try_cast(_source_year as int)").alias("data_year"),
         text("Prscrbr_Ent_Cd").alias("entity_code"),
         text("Prscrbr_Last_Org_Name").alias("last_or_org_name"),
         text("Prscrbr_First_Name").alias("first_name"),
@@ -162,7 +174,7 @@ def build_drug_class(spark: SparkSession, env: Env, run_id: str) -> DataFrame:
     df = b.select(
         text("Brnd_Name").alias("brand_name"),
         text("Gnrc_Name").alias("generic_name"),
-        F.col("_source_year").cast("int").alias("data_year"),
+        F.expr("try_cast(_source_year as int)").alias("data_year"),
         flag("Opioid_Drug_Flag").alias("is_opioid"),
         flag("Opioid_LA_Drug_Flag").alias("is_opioid_long_acting"),
         flag("Antbtc_Drug_Flag").alias("is_antibiotic"),
@@ -194,14 +206,14 @@ def build_payments(spark: SparkSession, env: Env, run_id: str) -> DataFrame:
     )
     df = people.select(
         text("Record_ID").alias("payment_id"),
-        F.col("_source_year").cast("int").alias("program_year"),
+        F.expr("try_cast(_source_year as int)").alias("program_year"),
         text("Covered_Recipient_NPI").alias("npi"),
         text("Covered_Recipient_Type").alias("recipient_type"),
         F.upper(text("Recipient_State")).alias("recipient_state"),
         text("Applicable_Manufacturer_or_Applicable_GPO_Making_Payment_ID").alias("manufacturer_id"),
         text("Applicable_Manufacturer_or_Applicable_GPO_Making_Payment_Name").alias("manufacturer_name"),
         num("Total_Amount_of_Payment_USDollars", "decimal(18,2)").alias("amount_usd"),
-        F.to_date(text("Date_of_Payment"), "MM/dd/yyyy").alias("payment_date"),
+        F.expr("cast(try_to_timestamp(trim(Date_of_Payment), 'MM/dd/yyyy') as date)").alias("payment_date"),
         num("Number_of_Payments_Included_in_Total_Amount", "int").alias("payments_in_total"),
         text("Form_of_Payment_or_Transfer_of_Value").alias("form"),
         text("Nature_of_Payment_or_Transfer_of_Value").alias("nature"),
@@ -228,7 +240,9 @@ EXCLUSION_RULES = [
 
 def _yyyymmdd(col: str) -> F.Column:
     c = F.trim(F.col(col))
-    return F.when(c.isNull() | (c == "00000000"), None).otherwise(F.to_date(c, "yyyyMMdd"))
+    return F.when(c.isNull() | (c == "00000000"), None).otherwise(
+        F.expr(f"cast(try_to_timestamp(trim({_q(col)}), 'yyyyMMdd') as date)")
+    )
 
 
 def build_exclusions(spark: SparkSession, env: Env, run_id: str) -> DataFrame:

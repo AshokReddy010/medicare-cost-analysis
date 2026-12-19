@@ -234,3 +234,13 @@ def test_great_expectations_suite_records_results_and_fails_loudly(spark_env):
         run_suite(spark, env, drug, bad, "t1")
     results = spark.table(env.table("rx_ops", "quality_results"))
     assert results.where("not success").count() == 1 and results.count() == 4
+
+
+def test_numbers_cast_safely(spark_env):
+    from rxsentinel.spark.silver import num
+
+    spark, _, _ = spark_env
+    df = spark.createDataFrame([("9533.0",), ("12",), ("*",), ("",), ("4.5",), ("abc",)], "v string")
+    got = [tuple(r) for r in df.select(num("v", "bigint").alias("i"), num("v", "decimal(18,2)").alias("d")).collect()]
+    assert [g[0] for g in got] == [9533, 12, None, None, None, None]
+    assert [None if g[1] is None else float(g[1]) for g in got] == [9533.0, 12.0, None, None, 4.5, None]

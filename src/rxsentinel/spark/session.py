@@ -34,6 +34,7 @@ def get_spark(app: str = "rxsentinel") -> SparkSession:
         .config("spark.ui.enabled", "false")
         .config("spark.sql.shuffle.partitions", "4")
         .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.sql.ansi.enabled", "true")  # Databricks serverless runs with ANSI SQL on
         .config(
             "spark.driver.extraJavaOptions",
             # Arrow (pandas UDFs) needs these on Java 17+
