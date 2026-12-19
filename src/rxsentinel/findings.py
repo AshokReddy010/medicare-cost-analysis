@@ -82,11 +82,21 @@ def findings(db: str) -> str:
         study = []
     if study:
         up = [r for r in study if r[2] and not r[3]]
-        lines.append(
-            f"- **Industry payments and prescribing.** For {len(up)} of the {len(study)} most-promoted brands, a doctor's "
-            "prescribing of the brand rose after the maker's first payment, compared with matched doctors who were never "
-            "paid (difference-in-differences with flat pre-trends). Association that behaves like an effect; not proof."
-        )
+        drift = [r for r in study if r[3]]
+        if len(drift) > len(study) / 2:
+            lines.append(
+                f'- **Industry payments and prescribing: the honest answer is "not causally".** For {len(drift)} of the '
+                f"{len(study)} most-promoted brands, doctors a maker went on to pay were already increasing their "
+                "prescribing of the brand in the years *before* the first payment, relative to matched unpaid doctors. That "
+                "violates the parallel-trends assumption, so the study reports the rise after payment as association only, "
+                "and it suggests companies pay doctors whose prescribing is already growing."
+            )
+        else:
+            lines.append(
+                f"- **Industry payments and prescribing.** For {len(up)} of the {len(study)} most-promoted brands, a doctor's "
+                "prescribing of the brand rose after the maker's first payment, compared with matched doctors who were never "
+                "paid (difference-in-differences with flat pre-trends). Association that behaves like an effect; not proof."
+            )
     lines += ["", "_Generated from the serving database by `rxsentinel.findings`._"]
     return "\n".join(lines)
 

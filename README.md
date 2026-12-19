@@ -14,10 +14,11 @@ serves the result as a pseudonymous review desk.
 <!-- RX-FINDINGS:START -->
 ## What the data shows (2020–2024)
 
-- **8,686 of 1,108,526 prescribers stand far outside their peers in 2024.** Together they account for $5.1 billion of Part D drug cost, 1.8% of the spending scored, from 0.8% of prescribers.
-- **The most common reasons:** long-acting opioid share far above peers (7,712 prescribers); opioid share of claims far above peers (7,654 prescribers).
+- **8,382 of 1,108,526 prescribers stand far outside their peers in 2024.** Together they account for $5.1 billion of Part D drug cost, 1.8% of the spending scored, from 0.8% of prescribers.
+- **The most common reasons:** long-acting opioid share far above peers (7,435 prescribers); opioid share of claims far above peers (7,372 prescribers).
 - **Most concentrated in Infectious Disease**, where 1.8% of prescribers are flagged (specialties with at least 1,000 scored prescribers).
-- **Validated against what happened next.** Of the 953,244 prescribers scored on 2020 data, 946 (0.10%) were later excluded from Medicare by the HHS Inspector General. Among the 1,000 highest scores, 18 were: 18.1× the base rate. Most exclusions have nothing to do with prescribing, so this is triage, not detection.
+- **Validated against what happened next.** Of the 953,244 prescribers scored on 2020 data, 946 (0.10%) were later excluded from Medicare by the HHS Inspector General. Among the 1,000 highest scores, 15 were: 15.1× the base rate. Most exclusions have nothing to do with prescribing, so this is triage, not detection.
+- **Industry payments and prescribing: the honest answer is "not causally".** For 7 of the 8 most-promoted brands, doctors a maker went on to pay were already increasing their prescribing of the brand in the years *before* the first payment, relative to matched unpaid doctors. That violates the parallel-trends assumption, so the study reports the rise after payment as association only, and it suggests companies pay doctors whose prescribing is already growing.
 
 _Generated from the serving database by `rxsentinel.findings`._
 <!-- RX-FINDINGS:END -->

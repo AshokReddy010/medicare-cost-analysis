@@ -5,7 +5,8 @@ import { count } from "../format";
 const pp = (v: number | null | undefined, d = 2) => (v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(d)} pts`);
 
 function verdict(b: StudyBrand): { text: string; tone: "up" | "none" | "doubt" } {
-  if (b.pre_trend_flag) return { text: "Not interpretable: the groups were already drifting apart before the first payment.", tone: "doubt" };
+  if (b.pre_trend_flag)
+    return { text: "Not interpretable as an effect: paid doctors were already diverging from unpaid ones before the first payment.", tone: "doubt" };
   if (b.all_post_above_zero) return { text: `Prescribing rose after the first payment, ${pp(b.avg_post_att)} on average.`, tone: "up" };
   return { text: "No change we can distinguish from zero.", tone: "none" };
 }
@@ -50,6 +51,7 @@ export default function Study() {
   if (q.error || !q.data) return <Failed error={q.error} what="the study" />;
   const brands = q.data.brands;
   const clear = brands.filter((b) => verdict(b).tone === "up");
+  const doubt = brands.filter((b) => verdict(b).tone === "doubt");
   const scale = Math.max(0.002, ...brands.flatMap((b) => b.points.map((p) => Math.max(Math.abs(p.lo ?? 0), Math.abs(p.hi ?? 0), Math.abs(p.att))))) * 1.1;
 
   return (
@@ -60,9 +62,21 @@ export default function Study() {
         <p className="lede">The study has not been run on the current data yet.</p>
       ) : (
         <p className="lede">
-          For <span className="hl">{clear.length} of {brands.length} brands</span>, the paid brand's share of a doctor's claims
-          rose after the first payment compared with similar doctors who were never paid for it. For the rest the change is
-          indistinguishable from zero. Each chart shows the gap, year by year; the shaded years come after the first payment.
+          {doubt.length > brands.length / 2 ? (
+            <>
+              For <span className="hl">{doubt.length} of {brands.length} brands</span>, the doctors a maker went on to pay
+              were already prescribing more of its brand, year after year, <i>before</i> the first payment. That breaks
+              the assumption this design needs, so the study does not claim the payments caused the later rise. It points
+              the other way too: companies appear to pay doctors whose prescribing is already growing.
+              {clear.length > 0 && <> For {clear.length} brand{clear.length > 1 ? "s" : ""}, prescribing rose after the first payment with no earlier drift.</>}
+            </>
+          ) : (
+            <>
+              For <span className="hl">{clear.length} of {brands.length} brands</span>, the paid brand's share of a doctor's
+              claims rose after the first payment compared with similar doctors who were never paid for it.
+            </>
+          )}{" "}
+          Each chart shows the gap between paid and unpaid doctors, year by year; the shaded years come after the first payment.
         </p>
       )}
 
