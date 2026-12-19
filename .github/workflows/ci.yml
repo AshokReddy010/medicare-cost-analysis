@@ -88,3 +88,17 @@ jobs:
       - run: airflow db migrate >/dev/null && pytest tests/test_dag.py -p no:warnings
         env:
           AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+  image:
+    # The production image builds and serves the published data: health, one API call and the front end.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t rxsentinel .
+      - run: |
+          docker run -d -p 8000:8000 --name rx rxsentinel
+          for i in $(seq 1 60); do curl -fs localhost:8000/api/health && break; sleep 2; done
+          curl -fs "localhost:8000/api/worklist?page_size=5" | python3 -c "import sys,json; d=json.load(sys.stdin); assert d['items'], d; print(d['total'], 'flagged')"
+          curl -fs localhost:8000/ | grep -q '<div id="root">'
+          curl -fs localhost:8000/prescriber/anything | grep -q '<div id="root">'
+          docker logs rx | tail -5
