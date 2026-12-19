@@ -1,0 +1,24 @@
+name: probe
+on:
+  push:
+    branches: ["probe/**"]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q duckdb
+          curl -sfL -o pde.csv https://data.cms.gov/sites/default/files/2023-04/a3969dcf-0799-49fe-8380-9eef788d5ac4/pde.csv
+          echo "7b25554321430f7459bd6745928e1035f892ffd828988c2d9a724824147af604  pde.csv" | sha256sum -c
+          python scripts/build_ndc_crosswalk.py --pde pde.csv --out ndc_atc.csv
+          wc -l ndc_atc.csv
+          gh release upload syn-dev ndc_atc.csv --clobber -R "$GITHUB_REPOSITORY"
