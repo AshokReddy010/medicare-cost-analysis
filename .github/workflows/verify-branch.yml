@@ -1,0 +1,37 @@
+name: verify-branch
+
+# Before a branch is merged: run the payments study on the real data in a private dev copy of the job, in dry-run
+# mode (computes, writes nothing). Only the pass/fail state appears here; results stay in the workspace.
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["src/rxsentinel/spark/causal.py", "jobs/**", "databricks.yml", ".github/workflows/verify-branch.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  study-dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install wheel
+      - uses: databricks/setup-cli@main
+      - name: Mask the workspace login in logs (public repo)
+        run: |
+          user=$(databricks current-user me --output json | jq -r .userName)
+          echo "::add-mask::$user"
+          echo "${user%@*}" | sed 's/^/::add-mask::/'
+      - run: databricks bundle deploy -t dev
+      - run: databricks bundle run rxsentinel_causal -t dev

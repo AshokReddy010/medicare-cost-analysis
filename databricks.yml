@@ -74,9 +74,18 @@ resources:
             parameters: [causal]
 
 targets:
+  # dev: a private copy of the jobs, used to verify a branch on the real data before it is merged
   dev:
     default: true
     mode: development
+    resources:
+      jobs:
+        rxsentinel_causal:
+          tasks:
+            - task_key: causal
+              spark_python_task:
+                python_file: ./jobs/run_layer.py
+                parameters: [causal, --dry-run]
   prod:
     mode: production
     workspace:
