@@ -14,3 +14,4 @@ New decisions get the next number; a reversed decision is marked *Superseded* ra
 | [007](007-oracle-migration-with-checksum-reconciliation.md) | Oracle migration proven by checksum reconciliation | Accepted |
 | [008](008-callaway-santanna-for-the-payments-study.md) | Callaway–Sant'Anna for the payments study | Accepted |
 | [009](009-serverless-constraints.md) | Design for serverless limits (no cache, ANSI SQL) | Accepted |
+| [010](010-log-scale-for-money.md) | Compare money on a log scale, with a fallback spread | Accepted |
