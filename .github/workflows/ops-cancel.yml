@@ -24,7 +24,14 @@ jobs:
           python - <<'PY'
           from databricks.sdk import WorkspaceClient
           w = WorkspaceClient()
+          import os
+          keep_newest = os.environ.get("KEEP_NEWEST", "1") == "1"
           for j in w.jobs.list(name="rxsentinel-pipeline"):
-              w.jobs.cancel_all_runs(job_id=j.job_id, all_queued_runs=True)
-              print("cancelled active and queued runs of job", j.job_id)
+              runs = [r for r in w.jobs.list_runs(job_id=j.job_id, active_only=True)]
+              runs.sort(key=lambda r: r.start_time or 0, reverse=True)
+              for r in runs[1:] if keep_newest else runs:
+                  w.jobs.cancel_run(run_id=r.run_id)
+                  print("cancelled run", r.run_id, r.state.life_cycle_state)
+              if keep_newest and runs:
+                  print("kept newest run", runs[0].run_id)
           PY
