@@ -10,10 +10,10 @@ jobs:
           curl -sfL https://data.cms.gov/data.json -o dj.json
           python3 - <<'PY'
           import json
-          c=json.load(open("dj.json"))
+          c=json.load(open("dj.json")); print("N datasets", len(c["dataset"]))
           for d in c["dataset"]:
               t=d.get("title","")
-              if "ynthetic" in t:
+              if any(k in t.lower() for k in ("synthetic","synpuf","rif","fee-for-service claims","prescription drug event")):
                   print("TITLE:",t, "| modified:", d.get("modified"))
                   for x in d.get("distribution",[]):
                       x=x.get("data",x)
