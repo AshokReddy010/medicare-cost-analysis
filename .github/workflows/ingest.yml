@@ -3,6 +3,7 @@ name: ingest
 # Lands every source-year into the Unity Catalog volume. One job per source-year, so a 9 GB Open Payments
 # file never shares a runner's disk with another. Years already landed from the same URL are skipped, so the
 # monthly run only downloads what the publishers changed (in practice: the LEIE snapshot and new releases).
+# Malformed lines are set aside in _rejects/ and counted in the manifest; more than a few fails the job.
 
 on:
   workflow_dispatch:

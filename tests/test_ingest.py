@@ -154,11 +154,25 @@ def test_land_rejects_a_file_missing_a_required_column(server, tmp_path):
     assert not (tmp_path / "o" / "_manifests").exists()
 
 
-def test_land_fails_on_a_malformed_row(server, tmp_path):
-    broken = LEIE + '"UNCLOSED,"X"\n'
-    _Handler.files["/broken.csv"] = broken.encode()
-    with pytest.raises(RuntimeError, match="could not convert"):
-        land(load_contracts()["leie_exclusions"], "snapshot", f"{server}/broken.csv", tmp_path / "w", tmp_path / "o")
+def test_land_sets_aside_a_malformed_line_and_records_it(server, tmp_path):
+    _Handler.files["/one_bad.csv"] = (LEIE + '"A","B","C"\n').encode()
+    m = land(load_contracts()["leie_exclusions"], "snapshot", f"{server}/one_bad.csv", tmp_path / "w", tmp_path / "o")
+    assert (m.rows, m.rejected_rows) == (2, 1)
+    rej = (
+        duckdb.connect()
+        .execute(f"select line, error_type from read_parquet('{tmp_path}/o/_rejects/leie_exclusions/snapshot.parquet')")
+        .fetchall()
+    )
+    assert rej == [(4, "MISSING COLUMNS")]
+
+
+def test_land_refuses_a_file_with_too_many_malformed_lines(server, tmp_path):
+    from rxsentinel.ingest.land import RejectLimitError
+
+    _Handler.files["/bad.csv"] = (LEIE + '"A","B"\n' * 3).encode()
+    with pytest.raises(RejectLimitError):
+        land(load_contracts()["leie_exclusions"], "snapshot", f"{server}/bad.csv", tmp_path / "w", tmp_path / "o")
+    assert not list((tmp_path / "o").rglob("*.parquet.tmp"))
 
 
 def test_land_reads_latin1_files(server, tmp_path):

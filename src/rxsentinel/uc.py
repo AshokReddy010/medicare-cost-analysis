@@ -106,3 +106,14 @@ def remote_manifest(source: str, year: int | str, layout: Layout = Layout(), w=N
     except NotFound:
         return None
     return json.loads(resp.contents.read())
+
+
+def download_file(volume_path: str, dest: Path, w=None) -> Path:  # pragma: no cover
+    """Copy one file from a volume to local disk, streaming."""
+    w = w or client()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    resp = w.files.download(volume_path)
+    with dest.open("wb") as f:
+        while chunk := resp.contents.read(8 * 1024 * 1024):
+            f.write(chunk)
+    return dest
