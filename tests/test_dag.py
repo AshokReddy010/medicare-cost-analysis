@@ -33,3 +33,7 @@ def test_policies(dag):
     assert dag.max_active_runs == 1 and not dag.catchup
     for t in dag.tasks:
         assert t.retries >= 3, t.task_id
+
+
+def test_whole_run_has_a_timeout(dag):
+    assert dag.dagrun_timeout is not None

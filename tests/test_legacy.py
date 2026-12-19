@@ -266,11 +266,10 @@ def test_legacy_cli_requires_a_command():
 
 
 def test_governance_statements_cover_every_role_and_protected_column():
-    from rxsentinel.spark.governance import ANALYSTS, ENGINEERS, INVESTIGATORS, statements
-    from rxsentinel.uc import Layout
-
     pytest.importorskip("pyspark")
+    from rxsentinel.spark.governance import ANALYSTS, ENGINEERS, INVESTIGATORS, statements
     from rxsentinel.spark.session import Env
+    from rxsentinel.uc import Layout
 
     sql = "\n".join(statements(Env(layout=Layout(catalog="workspace"))))
     for col in (

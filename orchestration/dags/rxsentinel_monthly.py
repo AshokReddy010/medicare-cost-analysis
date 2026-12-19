@@ -45,6 +45,7 @@ default_args = {
     start_date=datetime(2026, 12, 1),
     catchup=False,
     max_active_runs=1,
+    dagrun_timeout=timedelta(hours=12),
     default_args=default_args,
     tags=["rxsentinel", "healthcare", "databricks"],
     doc_md=__doc__,
@@ -59,8 +60,7 @@ def rxsentinel_monthly():
         bash_command="python -m rxsentinel.ingest --source {{ params.source }} --years {{ params.year }} "
         "--work /tmp/rx/{{ params.source }}_{{ params.year }} --out /tmp/rx/out_{{ params.source }}_{{ params.year }} "
         "--publish",
-        max_active_tis_per_dag=4,
-        sla=timedelta(hours=3),
+        max_active_tis_per_dag=4,  # (SLAs are not supported on mapped tasks; the DAG-level timeout covers them)
     ).expand(params=source_years())
 
     legacy_extract = BashOperator(
