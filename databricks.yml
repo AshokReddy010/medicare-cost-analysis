@@ -51,6 +51,12 @@ resources:
           spark_python_task:
             python_file: ./jobs/run_layer.py
             parameters: [governance]
+        - task_key: causal
+          depends_on: [{ task_key: gold }]
+          environment_key: default
+          spark_python_task:
+            python_file: ./jobs/run_layer.py
+            parameters: [causal]
 
 targets:
   dev:

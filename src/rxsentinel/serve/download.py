@@ -18,6 +18,38 @@ PUBLIC_TABLES = [
     "agg_specialty_drug_share",
     "quality_results",
 ]
+OPTIONAL = ["causal_event_study", "causal_att_gt"]  # written by the causal task
+
+
+EMPTY_SCHEMAS = {
+    "causal_event_study": [
+        ("e", "int64"),
+        ("att", "float64"),
+        ("n_treated", "float64"),
+        ("lo", "float64"),
+        ("hi", "float64"),
+        ("brand", "string"),
+    ],
+    "causal_att_gt": [
+        ("g", "int64"),
+        ("t", "int64"),
+        ("e", "int64"),
+        ("att", "float64"),
+        ("n_treated", "int64"),
+        ("n_control", "int64"),
+        ("treated_base_mean", "float64"),
+        ("brand", "string"),
+    ],
+}
+
+
+def write_empty(table: str, out: Path) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    schema = pa.schema([(n, pa.string() if t == "string" else pa.from_numpy_dtype(t)) for n, t in EMPTY_SCHEMAS[table]])
+    (out / table).mkdir(parents=True, exist_ok=True)
+    pq.write_table(schema.empty_table(), out / table / "empty.parquet")
 
 
 def main() -> None:  # pragma: no cover - needs a workspace
@@ -29,12 +61,22 @@ def main() -> None:  # pragma: no cover - needs a workspace
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     w = client()
     root = f"{Layout().volume_root}/exports/public"
-    for t in PUBLIC_TABLES:
+    from databricks.sdk.errors import NotFound
+
+    for t in PUBLIC_TABLES + OPTIONAL:
         n = 0
-        for entry in w.files.list_directory_contents(f"{root}/{t}"):
+        try:
+            entries = list(w.files.list_directory_contents(f"{root}/{t}"))
+        except NotFound:
+            entries = []
+        for entry in entries:
             if entry.path and entry.path.endswith(".parquet"):
                 download_file(entry.path, a.out / t / Path(entry.path).name, w)
                 n += 1
+        if not n and t in OPTIONAL:
+            logging.warning("%s not exported yet; writing an empty table so the study page says so", t)
+            write_empty(t, a.out)
+            continue
         if not n:
             raise SystemExit(f"no parquet files for {t} under {root}")
         logging.info("%s: %d file(s)", t, n)

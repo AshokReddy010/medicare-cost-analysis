@@ -143,6 +143,7 @@ export default function Masthead() {
         </Link>
         <nav className="nav" aria-label="Main">
           <NavLink to={keep("/")} end>Desk</NavLink>
+          <NavLink to={keep("/study")}>Payments study</NavLink>
           <NavLink to={keep("/method")}>Method</NavLink>
           <NavLink to={keep("/data")}>Data</NavLink>
         </nav>

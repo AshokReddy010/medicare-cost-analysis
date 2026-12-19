@@ -3,6 +3,7 @@ import Masthead from "./components/Masthead";
 import Desk from "./pages/Desk";
 import Dossier from "./pages/Dossier";
 import Method from "./pages/Method";
+import Study from "./pages/Study";
 import DataPage from "./pages/Data";
 import NotFound from "./pages/NotFound";
 
@@ -16,6 +17,7 @@ export default function App() {
           <Route path="/" element={<Desk />} />
           <Route path="/prescriber/:id" element={<Dossier />} />
           <Route path="/method" element={<Method />} />
+          <Route path="/study" element={<Study />} />
           <Route path="/data" element={<DataPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

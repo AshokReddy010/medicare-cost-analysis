@@ -224,3 +224,15 @@ export const useQuality = () =>
 
 export const searchPrescribers = (q: string) =>
   get<{ prescriber_id: string; latest_year: number; specialty: string; state: string; max_risk_score: number }[]>("/api/search", { q });
+
+export interface StudyBrand {
+  brand: string;
+  avg_post_att: number | null;
+  all_post_above_zero: boolean | null;
+  pre_trend_flag: boolean | null;
+  n_treated: number;
+  points: { event_time: number; att: number; lo: number | null; hi: number | null; n_treated: number }[];
+}
+
+export const useStudy = () =>
+  useQuery({ queryKey: ["study"], queryFn: () => get<{ brands: StudyBrand[] }>("/api/study"), ...stale });

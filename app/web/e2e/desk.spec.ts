@@ -55,7 +55,7 @@ test("unknown prescriber and unknown page fail gracefully", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "This page is not in the file" })).toBeVisible();
 });
 
-for (const path of ["/", "/method", "/data"]) {
+for (const path of ["/", "/study", "/method", "/data"]) {
   test(`no serious accessibility violations on ${path}`, async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
@@ -70,4 +70,14 @@ test("dark theme toggle switches the palette", async ({ page }) => {
   await page.getByRole("button", { name: /Use (dark|light) theme/ }).click();
   const theme = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
   expect(["dark", "light"]).toContain(theme);
+});
+
+test("payments study shows an event-study chart per brand with a plain verdict", async ({ page }) => {
+  await page.goto("/study");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("maker starts paying");
+  const cards = page.locator(".study-card");
+  await expect(cards.first()).toBeVisible();
+  expect(await cards.count()).toBeGreaterThan(0);
+  await expect(cards.first().locator("svg circle").first()).toBeVisible();
+  await expect(cards.first().locator(".study-verdict")).not.toBeEmpty();
 });

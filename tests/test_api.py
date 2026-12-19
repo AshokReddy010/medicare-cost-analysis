@@ -115,3 +115,11 @@ def test_validation_and_quality(client):
     assert {r["score"] for r in v} == {"combined", "peer_z", "isolation_forest"}
     q = client.get("/api/quality").json()["expectations"]
     assert q and all("success" in e for e in q)
+
+
+def test_study_returns_event_studies(client):
+    s = client.get("/api/study").json()["brands"]
+    assert s and all(b["points"] for b in s)
+    effects = [b["avg_post_att"] for b in s]
+    assert effects == sorted(effects, reverse=True)
+    assert all(-1 not in [p["event_time"] for p in b["points"]] for b in s)  # the base year is not estimated

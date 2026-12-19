@@ -257,6 +257,41 @@ def main() -> None:
             )
         ]
     ).to_parquet(qdir / "part-0.parquet", index=False)
+    erows, grows = [], []
+    for brand, eff in (("ELIQUIS", 0.004), ("JARDIANCE", 0.006), ("OZEMPIC", 0.009), ("XARELTO", 0.0)):
+        for e in (-4, -3, -2, 0, 1, 2):
+            att = eff * (1 + 0.4 * e) if e >= 0 else rng.normal(0, 0.0004)
+            half = 0.0015 + 0.0004 * abs(e)
+            erows.append(
+                {
+                    "e": e,
+                    "att": att,
+                    "n_treated": float(rng.integers(300, 2500)),
+                    "lo": att - half,
+                    "hi": att + half,
+                    "brand": brand,
+                }
+            )
+        for g in (2022, 2023, 2024):
+            for t in range(2020, 2025):
+                if t != g - 1:
+                    grows.append(
+                        {
+                            "g": g,
+                            "t": t,
+                            "e": t - g,
+                            "att": eff if t >= g else 0.0,
+                            "n_treated": 400,
+                            "n_control": 20000,
+                            "treated_base_mean": 0.02,
+                            "brand": brand,
+                        }
+                    )
+    for name, data in (("causal_event_study", erows), ("causal_att_gt", grows)):
+        d = a.out / name
+        d.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(data).to_parquet(d / "part-0.parquet", index=False)
+
     print(f"synthetic public export: {len(df)} prescriber-years, {len(drows)} drug rows -> {a.out}")
 
 
