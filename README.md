@@ -3,7 +3,7 @@
 [![ci](https://github.com/AshokReddy010/medicare-cost-analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/AshokReddy010/medicare-cost-analysis/actions/workflows/ci.yml)
 [![pipeline](https://github.com/AshokReddy010/medicare-cost-analysis/actions/workflows/pipeline.yml/badge.svg)](https://github.com/AshokReddy010/medicare-cost-analysis/actions/workflows/pipeline.yml)
 
-**▶ [Live review desk](RX_APP_URL)** &nbsp; [How it works](#how-it-works) &nbsp; [Design](docs/DESIGN.md) &nbsp; [Decisions](docs/adr/README.md) &nbsp; [Incidents](docs/INCIDENTS.md) &nbsp; [Runbook](docs/RUNBOOK.md)
+**▶ [Live review desk](https://rxsentinel-4q2x.onrender.com)** &nbsp; [How it works](#how-it-works) &nbsp; [Design](docs/DESIGN.md) &nbsp; [Decisions](docs/adr/README.md) &nbsp; [Incidents](docs/INCIDENTS.md) &nbsp; [Runbook](docs/RUNBOOK.md)
 
 Which of Medicare's ~1.1 million Part D prescribers stand far outside their own peers, on what, and does industry
 money change what doctors prescribe? RxSentinel lands five years of public CMS prescribing, Open Payments and OIG
@@ -30,10 +30,10 @@ _Generated from the serving database by `rxsentinel.findings`._
 |:--|:--|
 | The data contracts and how files are discovered, checked and landed | [`src/rxsentinel/contracts/sources.yml`](src/rxsentinel/contracts/sources.yml), [`ingest/land.py`](src/rxsentinel/ingest/land.py) |
 | Bronze exactly-once, silver rules and quarantine, SCD Type 2 | [`spark/bronze.py`](src/rxsentinel/spark/bronze.py), [`spark/silver.py`](src/rxsentinel/spark/silver.py) |
-| The scoring and its honest validation | [`spark/gold.py`](src/rxsentinel/spark/gold.py), the [Method page](RX_APP_URL/method) |
+| The scoring and its honest validation | [`spark/gold.py`](src/rxsentinel/spark/gold.py), the [Method page](https://rxsentinel-4q2x.onrender.com/method) |
 | The legacy Oracle migration and its checksum reconciliation | [`legacy/`](src/rxsentinel/legacy/), [ADR 007](docs/adr/007-oracle-migration-with-checksum-reconciliation.md) |
 | Unity Catalog masks, row filter and grants as code | [`spark/governance.py`](src/rxsentinel/spark/governance.py) |
-| The causal study | [`spark/causal.py`](src/rxsentinel/spark/causal.py), [`tests/test_causal.py`](tests/test_causal.py), the [study page](RX_APP_URL/study) |
+| The causal study | [`spark/causal.py`](src/rxsentinel/spark/causal.py), [`tests/test_causal.py`](tests/test_causal.py), the [study page](https://rxsentinel-4q2x.onrender.com/study) |
 | What broke and what changed | [`docs/INCIDENTS.md`](docs/INCIDENTS.md) |
 
 ## How it works

@@ -24,7 +24,7 @@ jobs:
           import time
           from databricks.sdk import WorkspaceClient
           w = WorkspaceClient()
-          jobs = [j for j in w.jobs.list(name="rxsentinel-pipeline")]
+          jobs = [j for n in ("rxsentinel-pipeline", "rxsentinel-causal") for j in w.jobs.list(name=n)]
           now = time.time() * 1000
           for j in jobs:
               print("job", j.job_id)
