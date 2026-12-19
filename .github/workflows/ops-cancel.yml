@@ -1,0 +1,37 @@
+name: ops-cancel
+
+# Cancel obsolete runs of the Databricks job, keeping the newest (used when a deployment makes a run obsolete).
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/ops-cancel.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q "databricks-sdk>=0.38,<0.40"
+      - env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+        run: |
+          python - <<'PY'
+          from databricks.sdk import WorkspaceClient
+          w = WorkspaceClient()
+          import os
+          keep_newest = os.environ.get("KEEP_NEWEST", "0") == "1"  # default: cancel everything active
+          for j in w.jobs.list(name="rxsentinel-pipeline"):
+              runs = [r for r in w.jobs.list_runs(job_id=j.job_id, active_only=True)]
+              runs.sort(key=lambda r: r.start_time or 0, reverse=True)
+              for r in runs[1:] if keep_newest else runs:
+                  w.jobs.cancel_run(run_id=r.run_id)
+                  print("cancelled run", r.run_id, r.state.life_cycle_state)
+              if keep_newest and runs:
+                  print("kept newest run", runs[0].run_id)
+          PY

@@ -1,0 +1,22 @@
+# Serving marts for the RxSentinel web app (DuckDB), built from the public, de-identified gold export.
+name: rxsentinel_serving
+version: "2.0.0"
+config-version: 2
+profile: rxsentinel_serving
+
+model-paths: ["models"]
+test-paths: ["tests"]
+target-path: target
+clean-targets: [target]
+
+vars:
+  # folder with the public, de-identified gold export (downloaded from the Unity Catalog volume)
+  public_dir: "{{ env_var('RX_PUBLIC_DIR', '../data/public') }}"
+  flag_score: 99  # risk_score at or above this is "flagged": the top 1% of scored prescribers in a year
+
+models:
+  rxsentinel_serving:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

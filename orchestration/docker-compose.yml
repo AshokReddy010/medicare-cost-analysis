@@ -1,0 +1,13 @@
+# Local Airflow for developing and testing the DAG: `docker compose up` then http://localhost:8080 (admin/admin).
+services:
+  airflow:
+    image: apache/airflow:2.10.3-python3.12
+    command: standalone
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      _PIP_ADDITIONAL_REQUIREMENTS: "apache-airflow-providers-databricks -e /opt/rxsentinel"  # version pinned by the image constraints
+      AIRFLOW_CONN_DATABRICKS_DEFAULT: "databricks://:${DATABRICKS_TOKEN}@${DATABRICKS_HOST_NO_SCHEME}"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ..:/opt/rxsentinel
+    ports: ["8080:8080"]

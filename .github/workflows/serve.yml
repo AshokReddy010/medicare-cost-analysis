@@ -1,0 +1,65 @@
+name: serve
+
+# After the Databricks pipeline succeeds: download the public, de-identified gold export from the Unity Catalog
+# volume, model it with dbt into DuckDB, test it, publish it as a release asset and redeploy the web app.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [pipeline]
+    types: [completed]
+  schedule:
+    - cron: "23 11 * * *" # daily: picks up payments-study results that finish after the pipeline
+  push:
+    paths: [".github/workflows/serve.yml", "serving/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: serve
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e ".[warehouse]" "databricks-sdk>=0.38,<0.40"
+      - name: Download the public export
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+        run: python -m rxsentinel.serve.download --out data/public
+      - name: Build and test the serving marts
+        working-directory: serving
+        env:
+          RX_PUBLIC_DIR: ${{ github.workspace }}/data/public
+          RX_SERVING_DB: ${{ github.workspace }}/data/serving.duckdb
+          DO_NOT_TRACK: "1"
+        run: dbt build --profiles-dir .
+      - name: Publish as a release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import duckdb
+          con = duckdb.connect("data/serving.duckdb")
+          con.execute("CHECKPOINT")
+          print(con.execute("select * from mart_year_summary order by data_year").fetchall())
+          PY
+          gh release view serving-data >/dev/null 2>&1 || gh release create serving-data --title "Serving data" \
+            --notes "De-identified serving database for the RxSentinel app. Rebuilt automatically by the serve workflow." --prerelease
+          (cd data && zip -qr public-export.zip public)  # the same de-identified tables, for Power BI / Tableau
+          gh release upload serving-data data/serving.duckdb data/public-export.zip --clobber
+      - name: Redeploy the web app
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_RX }}
+        run: |
+          if [ -n "$HOOK" ]; then curl -fsS -X POST "$HOOK" >/dev/null && echo "deploy triggered"; else echo "no deploy hook set"; fi

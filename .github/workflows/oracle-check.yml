@@ -1,0 +1,48 @@
+name: oracle-check
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/oracle-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q oracledb==2.5.1
+      - name: Unpack wallet
+        env:
+          ORACLE_WALLET_B64: ${{ secrets.ORACLE_WALLET_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$ORACLE_WALLET_B64" || { echo "ORACLE_WALLET_B64 secret missing"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/wallet"
+          echo "$ORACLE_WALLET_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/wallet.zip"
+          unzip -q -o "$RUNNER_TEMP/wallet.zip" -d "$RUNNER_TEMP/wallet"
+          echo "Wallet files:"; ls "$RUNNER_TEMP/wallet"
+          echo "Service names:"; grep -oE '^[a-z0-9_]+' "$RUNNER_TEMP/wallet/tnsnames.ora"
+      - name: Connect as ADMIN and read the version
+        env:
+          ORACLE_WALLET_PASSWORD: ${{ secrets.ORACLE_WALLET_PASSWORD }}
+          ORACLE_ADMIN_PASSWORD: ${{ secrets.ORACLE_ADMIN_PASSWORD }}
+        run: |
+          python - <<'PY'
+          import os, oracledb
+          w = os.path.join(os.environ["RUNNER_TEMP"], "wallet")
+          con = oracledb.connect(user="ADMIN", password=os.environ["ORACLE_ADMIN_PASSWORD"],
+                                 dsn="rxlegacy_low", config_dir=w, wallet_location=w,
+                                 wallet_password=os.environ["ORACLE_WALLET_PASSWORD"])
+          cur = con.cursor()
+          cur.execute("select banner_full from v$version")
+          print("Connected:", cur.fetchone()[0].splitlines()[0])
+          cur.execute("select count(*) from user_tables")
+          print("ADMIN tables:", cur.fetchone()[0])
+          con.close()
+          PY

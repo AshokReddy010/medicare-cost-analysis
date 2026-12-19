@@ -1,0 +1,3 @@
+/// Investigators see every state.
+role 'Integrity investigator'
+	modelPermission: read

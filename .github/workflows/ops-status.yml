@@ -1,0 +1,40 @@
+name: ops-status
+
+# Operator view of the Databricks job: active runs, their task states and durations. Nothing personal is printed.
+# (Re-run by editing this file or from the Actions tab.)
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/ops-status.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q "databricks-sdk>=0.38,<0.40"
+      - env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+        run: |
+          python - <<'PY'
+          import time
+          from databricks.sdk import WorkspaceClient
+          w = WorkspaceClient()
+          jobs = [j for j in w.jobs.list(name="rxsentinel-pipeline")]
+          now = time.time() * 1000
+          for j in jobs:
+              print("job", j.job_id)
+              for r in w.jobs.list_runs(job_id=j.job_id, limit=8, expand_tasks=True):
+                  st = r.state
+                  mins = ((r.end_time or now) - (r.start_time or now)) / 60000
+                  print(f"run {r.run_id} {st.life_cycle_state} {st.result_state} {mins:.0f} min")
+                  for t in r.tasks or []:
+                      tm = ((t.end_time or now) - (t.start_time or now)) / 60000 if t.start_time else 0
+                      print(f"   {t.task_key:<11} {t.state.life_cycle_state} {t.state.result_state} {tm:.0f} min")
+          PY

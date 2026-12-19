@@ -1,0 +1,7 @@
+rxsentinel_serving:
+  target: serving
+  outputs:
+    serving:
+      type: duckdb
+      path: "{{ env_var('RX_SERVING_DB', '../data/serving.duckdb') }}"
+      threads: 2

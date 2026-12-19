@@ -1,0 +1,31 @@
+name: databricks-check
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/databricks-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reach the workspace and list Unity Catalog catalogs
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$DATABRICKS_HOST" || { echo "DATABRICKS_HOST secret missing"; exit 1; }
+          test -n "$DATABRICKS_TOKEN" || { echo "DATABRICKS_TOKEN secret missing"; exit 1; }
+          code=$(curl -sS -o out.json -w "%{http_code}" -H "Authorization: Bearer $DATABRICKS_TOKEN" \
+            "${DATABRICKS_HOST%/}/api/2.1/unity-catalog/catalogs")
+          echo "HTTP $code"
+          test "$code" = "200" || { jq -r '.error_code // "unknown error"' out.json; exit 1; }
+          echo "Catalogs:"; jq -r '.catalogs[].name' out.json
+          code=$(curl -sS -o wh.json -w "%{http_code}" -H "Authorization: Bearer $DATABRICKS_TOKEN" \
+            "${DATABRICKS_HOST%/}/api/2.0/sql/warehouses")
+          echo "SQL warehouses (HTTP $code):"; jq -r '.warehouses[]? | "\(.name) \(.state)"' wh.json

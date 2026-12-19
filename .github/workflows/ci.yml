@@ -22,8 +22,83 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy src
-      - run: pytest --cov=medicare --cov-report=term-missing --cov-fail-under=75
+      - run: pytest --ignore=tests/test_spark_pipeline.py --ignore=tests/test_gold.py --cov=medicare --cov=rxsentinel --cov-report=term-missing --cov-fail-under=75
       - name: Build the sdist and wheel (proves the package metadata is valid)
         if: matrix.python == '3.12'
         run: python -m pip install build && python -m build
 
+
+  spark:
+    # Bronze/silver, Great Expectations and the Oracle-migration SCD2 path on local Spark + Delta.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: python -m pip install -e ".[dev,pipeline]"
+      - run: pytest tests/test_spark_pipeline.py tests/test_gold.py tests/test_legacy.py -p no:warnings
+
+  web:
+    # Front end: type check, build, then Playwright end-to-end and axe accessibility tests against the real API
+    # serving the synthetic dev database (desktop and phone).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+      - run: python -m pip install -e ".[dev,api]"
+      - name: Build the dev serving database
+        run: |
+          python scripts/make_dev_public.py --out data/public_dev
+          cd serving && RX_PUBLIC_DIR=../data/public_dev RX_SERVING_DB=../data/serving_dev.duckdb DO_NOT_TRACK=1 dbt build --profiles-dir .
+      - working-directory: app/web
+        run: npm ci && npm run typecheck && npm run build && npx playwright install --with-deps chromium
+      - name: Start the API
+        run: |
+          RX_SERVING_DB=data/serving_dev.duckdb RX_WEB_DIST=app/web/dist nohup uvicorn rxsentinel.api.app:app --port 8010 &
+          for i in $(seq 1 30); do curl -fs localhost:8010/api/health && break; sleep 1; done
+      - working-directory: app/web
+        run: npx playwright test
+
+  airflow:
+    # DAG integrity on the pinned Airflow version, installed with the official constraints file.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install "apache-airflow==2.10.3" apache-airflow-providers-databricks pytest \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.3/constraints-3.12.txt"
+          pip install -e . --no-deps && pip install pyyaml duckdb pyarrow
+      - run: airflow db migrate >/dev/null && pytest tests/test_dag.py -p no:warnings
+        env:
+          AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+  image:
+    # The production image builds and serves the published data: health, one API call and the front end.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t rxsentinel .
+      - run: |
+          docker run -d -p 8000:8000 --name rx rxsentinel
+          for i in $(seq 1 60); do curl -fs localhost:8000/api/health && break; sleep 2; done
+          curl -fs "localhost:8000/api/worklist?page_size=5" | python3 -c "import sys,json; d=json.load(sys.stdin); assert d['items'], d; print(d['total'], 'flagged')"
+          curl -fs localhost:8000/ | grep -q '<div id="root">'
+          curl -fs localhost:8000/prescriber/anything | grep -q '<div id="root">'
+          docker logs rx | tail -5

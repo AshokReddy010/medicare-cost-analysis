@@ -1,0 +1,46 @@
+name: pipeline
+
+# Deploys the Databricks Asset Bundle (databricks.yml) and runs bronze -> silver -> gold on serverless compute.
+# Runs after a successful ingest, on demand, and when the pipeline code changes.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [ingest, oracle-legacy]
+    types: [completed]
+  push:
+    paths: ["src/rxsentinel/spark/**", "jobs/**", "databricks.yml", ".github/workflows/pipeline.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  deploy-and-run:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+      DATABRICKS_BUNDLE_ENV: prod
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install wheel
+      - uses: databricks/setup-cli@main
+      - name: Mask the workspace login in logs (public repo)
+        run: |
+          user=$(databricks current-user me --output json | jq -r .userName)
+          echo "::add-mask::$user"
+          echo "${user%@*}" | sed 's/^/::add-mask::/'
+      - run: databricks bundle validate -t prod
+      - run: databricks bundle deploy -t prod
+      - run: databricks bundle run rxsentinel_pipeline -t prod
+      - name: Start the payments study (runs on its own; serve picks the results up on its daily run)
+        run: databricks bundle run rxsentinel_causal -t prod --no-wait

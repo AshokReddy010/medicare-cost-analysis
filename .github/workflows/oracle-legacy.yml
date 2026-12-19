@@ -1,0 +1,78 @@
+name: oracle-legacy
+
+# The legacy-migration track. "setup" builds the Oracle schema and the read-only extract login; "seed" plays
+# the legacy system's yearly loads (ADMIN, simulation only); "extract" is the real pipeline step: an
+# incremental, read-only extract into the Unity Catalog landing volume. A weekly extract also keeps the Always
+# Free database from being stopped for inactivity. Re-running seed for the latest year is a no-op (setup is idempotent too).
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to run
+        type: choice
+        options: [extract, setup, seed-and-extract]
+        default: extract
+      years:
+        description: Data years to seed, in order (seed-and-extract only)
+        default: "2020 2021 2022 2023 2024"
+  schedule:
+    - cron: "41 7 * * 1" # Mondays 07:41 UTC
+  push:
+    paths: [".github/workflows/oracle-legacy.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oracle-legacy
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      ORACLE_WALLET_DIR: ${{ github.workspace }}/../wallet
+      ORACLE_WALLET_PASSWORD: ${{ secrets.ORACLE_WALLET_PASSWORD }}
+      ORACLE_APP_PASSWORD: ${{ secrets.ORACLE_APP_PASSWORD }}
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+      ACTION: ${{ inputs.action || (github.event_name == 'push' && 'seed-and-extract') || 'extract' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e . "databricks-sdk>=0.38,<0.40" "oracledb>=2.5,<3"
+      - name: Unpack wallet
+        env:
+          ORACLE_WALLET_B64: ${{ secrets.ORACLE_WALLET_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$ORACLE_APP_PASSWORD" || { echo "::error::ORACLE_APP_PASSWORD secret is missing"; exit 1; }
+          mkdir -p "$ORACLE_WALLET_DIR"
+          echo "$ORACLE_WALLET_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/w.zip"
+          unzip -q -o "$RUNNER_TEMP/w.zip" -d "$ORACLE_WALLET_DIR"
+      - name: Setup (ADMIN)
+        if: env.ACTION != 'extract'
+        env:
+          ORACLE_ADMIN_PASSWORD: ${{ secrets.ORACLE_ADMIN_PASSWORD }}
+        run: python -m rxsentinel.legacy setup
+      - name: Seed the legacy system (ADMIN, simulation)
+        if: env.ACTION == 'seed-and-extract'
+        env:
+          ORACLE_ADMIN_PASSWORD: ${{ secrets.ORACLE_ADMIN_PASSWORD }}
+          YEARS: ${{ inputs.years || '2020 2021 2022 2023 2024' }}
+        run: |
+          # one extract after each year, so the landing zone holds a real sequence of incremental changes
+          for y in $YEARS; do
+            python -m rxsentinel.legacy seed --years "$y"
+            python -m rxsentinel.legacy extract --out "$RUNNER_TEMP/out_$y" --publish
+          done
+      - name: Incremental extract (read-only login)
+        if: env.ACTION == 'extract'
+        run: python -m rxsentinel.legacy extract --out "$RUNNER_TEMP/out" --publish
+      - name: Legacy system status
+        run: python -m rxsentinel.legacy status
