@@ -1,6 +1,7 @@
 name: ops-status
 
 # Operator view of the Databricks job: active runs, their task states and durations. Nothing personal is printed.
+# (Re-run by editing this file or from the Actions tab.)
 on:
   workflow_dispatch:
   push:
