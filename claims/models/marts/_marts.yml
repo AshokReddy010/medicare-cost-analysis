@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: mart_risk_score
+    description: >
+      CMS-HCC V28 (2026 model) raw risk scores for measurement-year diagnoses. Reconciled against CMS's own
+      Python software beneficiary by beneficiary (rxsentinel.claims.reconcile).
+    columns:
+      - name: bene_id
+        data_tests: [unique, not_null]
+      - name: risk_score
+        data_tests: [not_null]
+      - name: segment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [COMMUNITY_NA, COMMUNITY_ND, COMMUNITY_PBA, COMMUNITY_PBD, COMMUNITY_FBA, COMMUNITY_FBD, NE]
+
+  - name: mart_adherence
+    description: Part D Star Ratings adherence (PDC) for diabetes, RAS antagonist and statin users.
+    data_tests:
+      - unique_combination: {arguments: {columns: [bene_id, measure]}}
+    columns:
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [eligible, under 18, not enrolled in Part D at first fill, hospice, ESRD or dialysis,
+                       insulin use, sacubitril/valsartan use, fewer than two fills, treatment period under 91 days,
+                       facility stay for the whole period]
+      - name: pdc
+        data_tests: [{between: {arguments: {min_value: 0, max_value: 1}}}]
+
+  - name: mart_pmpm
+    data_tests:
+      - unique_combination: {arguments: {columns: [year, claim_type]}}
+
+  - name: mart_member_year
+    columns:
+      - name: bene_id
+        data_tests: [unique, not_null]

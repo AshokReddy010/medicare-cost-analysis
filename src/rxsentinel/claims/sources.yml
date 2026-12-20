@@ -1,0 +1,46 @@
+# Inputs of the claims module, pinned by checksum.
+#
+# The CMS synthetic files "may change without notice" (CMS user guide, May 2023), and the risk adjustment model
+# is versioned by payment year, so every download is checked against the SHA-256 recorded here. A changed file
+# stops the build instead of silently changing the results; updating a hash is a reviewed change.
+#
+# The FDA NDC Directory is the exception: it is republished daily, so it is not pinned. Its hash is recorded in
+# the reference manifest of each build instead.
+
+synthetic_claims:
+  publisher: CMS, Synthetic Medicare Enrollment, Fee-for-Service Claims, and Prescription Drug Event PUFs (2023 release)
+  base_url: https://data.cms.gov/sites/default/files/2023-04
+  files:
+    beneficiary_zip:
+      path: 250e6ca0-3515-4767-957c-5528bfcee75c/All%20Beneficiary%20Years.zip
+      sha256: e2bb1f5558af3f1e4d7c9d89efae223c8fb9a8a266d748c4973c96b866214b57
+    ffs_claims_zip:
+      path: f67c2406-4413-4ace-817d-b170cbdd0a3e/All%20FFS%20Claims.zip
+      sha256: 5c10125231a314e09bc23fc3978bffa74cdcd4919c8828fd8a70ea713ad71c97
+    pde:
+      path: a3969dcf-0799-49fe-8380-9eef788d5ac4/pde.csv
+      sha256: 7b25554321430f7459bd6745928e1035f892ffd828988c2d9a724824147af604
+
+risk_adjustment:
+  publisher: CMS, 2026 Midyear/Final Model Software (Python), CMS-HCC V28 package T
+  url: https://www.cms.gov/files/zip/2026-midyear-final-model-software-python.zip
+  sha256: b47ed086d8a1cae0bf860526168ecffee07cb8d46766825a72fc21d57dbd47be
+  package: CMS_HCC_v28_2026_T_package_v3.zip
+
+ndc_directory:
+  publisher: FDA, National Drug Code Directory (finished and excluded products)
+  urls:
+    - https://www.accessdata.fda.gov/cder/ndctext.zip
+    - https://www.accessdata.fda.gov/cder/ndc_excluded.zip
+
+# Columns each landed file must have. A missing column fails the build; extra columns are kept.
+required_columns:
+  beneficiary: [BENE_ID, BENE_BIRTH_DT, SEX_IDENT_CD, ENTLMT_RSN_ORIG, ESRD_IND, BENE_DEATH_DT, BENE_ENROLLMT_REF_YR, STATE_CODE]
+  inpatient: [BENE_ID, CLM_ID, CLM_FROM_DT, CLM_THRU_DT, CLM_PMT_AMT, PRNCPAL_DGNS_CD, CLM_ADMSN_DT, NCH_BENE_DSCHRG_DT]
+  outpatient: [BENE_ID, CLM_ID, CLM_FROM_DT, CLM_THRU_DT, CLM_PMT_AMT, PRNCPAL_DGNS_CD]
+  carrier: [BENE_ID, CLM_ID, LINE_NUM, CLM_FROM_DT, CLM_THRU_DT, PRNCPAL_DGNS_CD, HCPCS_CD, LINE_NCH_PMT_AMT]
+  snf: [BENE_ID, CLM_ID, CLM_FROM_DT, CLM_THRU_DT, CLM_PMT_AMT, PRNCPAL_DGNS_CD]
+  hospice: [BENE_ID, CLM_ID, CLM_FROM_DT, CLM_THRU_DT, CLM_PMT_AMT]
+  hha: [BENE_ID, CLM_ID, CLM_FROM_DT, CLM_THRU_DT, CLM_PMT_AMT]
+  dme: [BENE_ID, CLM_ID, CLM_FROM_DT, CLM_THRU_DT]
+  pde: [PDE_ID, BENE_ID, SRVC_DT, PROD_SRVC_ID, DAYS_SUPLY_NUM, QTY_DSPNSD_NUM, TOT_RX_CST_AMT]

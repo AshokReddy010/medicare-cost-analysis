@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: stg_beneficiary
+    description: One row per beneficiary per enrollment year from the RIF beneficiary files.
+    data_tests:
+      - unique_combination: {arguments: {columns: [bene_id, enrollment_year]}}
+    columns:
+      - name: bene_id
+        data_tests: [not_null]
+      - name: birth_date
+        description: A NULL means the source date did not parse; the test fails rather than hiding it.
+        data_tests: [not_null]
+      - name: sex
+        data_tests: [{accepted_values: {arguments: {values: [1, 2], quote: false}}}]
+      - name: orec
+        data_tests: [{accepted_values: {arguments: {values: [0, 1, 2, 3], quote: false}}}]
+
+  - name: stg_member_month
+    data_tests:
+      - unique_combination: {arguments: {columns: [bene_id, enrollment_year, month]}}
+    columns:
+      - name: dual_type
+        data_tests: [{accepted_values: {arguments: {values: [full, partial, none]}}}]
+
+  - name: stg_claim_header
+    description: One row per claim; the header is taken once from the repeated line rows.
+    data_tests:
+      - unique_combination: {arguments: {columns: [claim_type, claim_id]}}
+    columns:
+      - name: from_date
+        data_tests: [not_null]
+      - name: thru_date
+        data_tests: [not_null]
+      - name: claim_type
+        data_tests: [{accepted_values: {arguments: {values: [inpatient, outpatient, snf, hha, hospice, carrier, dme]}}}]
+
+  - name: stg_claim_diagnosis
+    columns:
+      - name: icd10
+        data_tests: [not_null]
+
+  - name: stg_pde
+    columns:
+      - name: pde_id
+        data_tests: [unique, not_null]
+      - name: fill_date
+        data_tests: [not_null]
+      - name: days_supply
+        data_tests: [not_null]

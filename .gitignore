@@ -23,3 +23,7 @@ app/web/playwright-report/
 serving/target/
 serving/logs/
 *.tsbuildinfo
+claims/target/
+claims/logs/
+claims/dbt_packages/
+claims/.user.yml
