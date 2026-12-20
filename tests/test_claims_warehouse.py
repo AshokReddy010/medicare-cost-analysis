@@ -129,3 +129,25 @@ def test_missing_required_column_stops_landing(tmp_path):
     pde.write_text("\n".join([header.replace("DAYS_SUPLY_NUM", "DAYS_SUPPLY"), *rest]) + "\n")
     with pytest.raises(ContractError, match="DAYS_SUPLY_NUM"):
         land(tmp_path / "raw", tmp_path / "landing")
+
+
+def test_fhir_command(warehouse, tmp_path, monkeypatch, capsys):
+    import sys
+
+    from rxsentinel.claims import fhir
+
+    argv = [
+        "fhir",
+        "--db",
+        str(warehouse / "claims.duckdb"),
+        "--landing",
+        str(warehouse / "landing"),
+        "--out",
+        str(tmp_path),
+        "--members",
+        "3",
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
+    fhir.main()
+    assert json.loads(capsys.readouterr().out)["Patient"] == 3
+    assert json.loads((tmp_path / "_export.json").read_text())["members"] == 3

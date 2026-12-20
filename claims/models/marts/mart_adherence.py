@@ -28,7 +28,9 @@ def model(dbt, session):
         if r.status != "eligible":
             covered.append(None), period.append(None), pdc.append(None)
             continue
-        res = proportion_of_days_covered(r.index_date, r.period_end, by_key[(r.bene_id, r.measure)], stays_by_bene[r.bene_id])
+        res = proportion_of_days_covered(
+            r.index_date, r.period_end, by_key[(r.bene_id, r.measure)], stays_by_bene[r.bene_id]
+        )
         covered.append(res.covered_days), period.append(res.period_days)
         pdc.append(None if res.value is None else round(res.value, 4))
 

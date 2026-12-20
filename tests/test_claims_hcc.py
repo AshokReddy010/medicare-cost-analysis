@@ -143,3 +143,38 @@ def test_seeds_match_the_cms_package(tmp_path):
     for p in build_seeds(PACKAGE, tmp_path):
         committed = PROJECT / "seeds" / "cms_hcc_v28" / p.name
         assert p.read_text() == committed.read_text(), f"{p.name} drifted from the CMS package"
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="CMS's software uses Python 3.12 f-string syntax")
+def test_reconcile_command_reports_zero_mismatches(warehouse, monkeypatch, tmp_path):
+    from rxsentinel.claims import reconcile
+
+    report = tmp_path / "report.json"
+    argv = [
+        "reconcile",
+        "--db",
+        str(warehouse / "claims.duckdb"),
+        "--package",
+        str(PACKAGE),
+        "--top",
+        "3",
+        "--spread",
+        "5",
+        "--report",
+        str(report),
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
+    reconcile.main()
+    import json
+
+    r = json.loads(report.read_text())
+    assert r["mismatches"] == 0 and r["beneficiaries"] == 8 and r["scores_compared"] == 72
+
+
+def test_cli_seeds_check_and_land(tmp_path):
+    from rxsentinel.claims.__main__ import main
+
+    assert main(["seeds", "--check"]) == 0
+    write_rif(tmp_path / "raw", [bene("-1", "10-Jun-1950", 1, 0)], {"-1": ["I10"]})
+    assert main(["land", "--raw", str(tmp_path / "raw"), "--out", str(tmp_path / "landing")]) == 0
+    assert (tmp_path / "landing" / "_manifest.json").exists()
