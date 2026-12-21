@@ -1,166 +1,201 @@
 /// Scored prescriber-years under salted pseudonyms (no names or NPIs).
 table Risk
-
-	column prescriber_id
-		dataType: string
-		summarizeBy: none
-		sourceColumn: prescriber_id
-
-	column data_year
-		dataType: int64
-		formatString: 0
-		summarizeBy: none
-		sourceColumn: data_year
-
-	column specialty
-		dataType: string
-		summarizeBy: none
-		sourceColumn: specialty
-
-	column state
-		dataType: string
-		summarizeBy: none
-		sourceColumn: state
-
-	column peer_level
-		dataType: string
-		summarizeBy: none
-		sourceColumn: peer_level
-
-	column peer_count
-		dataType: int64
-		formatString: #,0
-		summarizeBy: none
-		sourceColumn: peer_count
-
-	column total_claims
-		dataType: int64
-		formatString: #,0
-		summarizeBy: sum
-		sourceColumn: total_claims
-
-	column total_drug_cost
-		dataType: double
-		summarizeBy: sum
-		sourceColumn: total_drug_cost
-
-	column total_beneficiaries
-		dataType: int64
-		formatString: #,0
-		summarizeBy: sum
-		sourceColumn: total_beneficiaries
-
-	column cost_per_beneficiary
-		dataType: double
-		summarizeBy: sum
-		sourceColumn: cost_per_beneficiary
-
-	column brand_share
-		dataType: double
-		summarizeBy: sum
-		sourceColumn: brand_share
-
-	column opioid_share
-		dataType: double
-		summarizeBy: sum
-		sourceColumn: opioid_share
-
-	column opioid_la_share
-		dataType: double
-		summarizeBy: sum
-		sourceColumn: opioid_la_share
-
-	column day_supply_per_claim
-		dataType: double
-		summarizeBy: sum
-		sourceColumn: day_supply_per_claim
-
-	column payments_usd
-		dataType: double
-		summarizeBy: sum
-		sourceColumn: payments_usd
-
-	column z_score
-		dataType: double
-		summarizeBy: sum
-		sourceColumn: z_score
-
-	column iforest_score
-		dataType: double
-		summarizeBy: sum
-		sourceColumn: iforest_score
-
-	column risk_score
-		dataType: double
-		summarizeBy: sum
-		sourceColumn: risk_score
-
-	column risk_rank
-		dataType: int64
-		formatString: #,0
-		summarizeBy: none
-		sourceColumn: risk_rank
-
-	column reasons
-		dataType: string
-		summarizeBy: none
-		sourceColumn: reasons
-
-	column excluded_after
-		dataType: boolean
-		summarizeBy: none
-		sourceColumn: excluded_after
+	lineageTag: 4581aa01-2c99-4aee-9642-64d0a601ac90
 
 	measure 'Prescribers scored' = COUNTROWS ( Risk )
 		formatString: #,0
+		lineageTag: e86b679b-d6da-4f51-a0c4-183d183b1ee9
 
 	/// The top 1% of each year's scored prescribers (risk score 99 or more), as on the web app's desk.
 	measure 'Flagged prescribers' = CALCULATE ( COUNTROWS ( Risk ), Risk[risk_score] >= 99 )
 		formatString: #,0
+		lineageTag: c69796b7-af51-4aff-86d1-1f8d44438523
 
 	measure 'Flagged rate' = DIVIDE ( [Flagged prescribers], [Prescribers scored] )
 		formatString: 0.00%
+		lineageTag: 0d3f3eac-70fc-43b4-9be2-bff9925963f8
 
 	measure 'Drug cost' = SUM ( Risk[total_drug_cost] )
 		formatString: \$#,0,,.0M
+		lineageTag: 398b94ff-8ee5-4332-80aa-316e98224952
 
 	measure 'Flagged drug cost' = CALCULATE ( [Drug cost], Risk[risk_score] >= 99 )
 		formatString: \$#,0,,.0M
+		lineageTag: cf03af47-cc81-4728-8e6e-d859b07b953f
 
 	measure 'Flagged cost share' = DIVIDE ( [Flagged drug cost], [Drug cost] )
 		formatString: 0.0%
+		lineageTag: 9c74e861-6754-4380-a5fb-58cd984edd1c
 
 	/// Share of all scored prescribers excluded by OIG after the feature year.
 	measure 'Base rate' = DIVIDE ( CALCULATE ( COUNTROWS ( Risk ), Risk[excluded_after] = TRUE () ), [Prescribers scored] )
 		formatString: 0.000%
+		lineageTag: b53e93fc-c988-4c00-a9f4-dd63c753ab5e
 
 	measure 'Precision among flagged' = DIVIDE ( CALCULATE ( COUNTROWS ( Risk ), Risk[risk_score] >= 99, Risk[excluded_after] = TRUE () ), [Flagged prescribers] )
 		formatString: 0.00%
+		lineageTag: 8ee450ab-8b62-4dc2-8d9b-44266ac2e704
 
 	/// How many times more often flagged prescribers are later excluded than prescribers at random.
 	measure Lift = DIVIDE ( [Precision among flagged], [Base rate] )
 		formatString: 0.0"×"
+		lineageTag: ad0029ba-6103-40b9-97a8-e4027a8d33f9
 
 	measure 'Flagged vs previous year' =
 			VAR y = MAX ( Risk[data_year] )
 			VAR prev = CALCULATE ( [Flagged prescribers], Risk[data_year] = y - 1, REMOVEFILTERS ( Risk[data_year] ) )
 			RETURN IF ( NOT ISBLANK ( prev ), [Flagged prescribers] - prev )
 		formatString: +#,0;-#,0;0
+		lineageTag: 7c15c69a-7391-44bd-92b1-1485bf838955
 
 	measure 'Median cost per patient' = MEDIAN ( Risk[cost_per_beneficiary] )
 		formatString: \$#,0
+		lineageTag: 25138caf-f461-4b77-9fbe-34cfa8352c85
 
 	measure 'Median opioid share' = MEDIAN ( Risk[opioid_share] )
 		formatString: 0.0%
+		lineageTag: a4e9bb2b-f82c-4243-b3b2-b401b8479a2f
+
+	column prescriber_id
+		dataType: string
+		lineageTag: 26f6e910-cfa5-409e-9ce2-e7e3fd2b8648
+		summarizeBy: none
+		sourceColumn: prescriber_id
+
+	column data_year
+		dataType: int64
+		formatString: 0
+		lineageTag: daac26a2-5807-41cd-aa0d-b0f4c2f74249
+		summarizeBy: none
+		sourceColumn: data_year
+
+	column specialty
+		dataType: string
+		lineageTag: 6a14d674-41d9-48aa-851e-24eb6b0e0c68
+		summarizeBy: none
+		sourceColumn: specialty
+
+	column state
+		dataType: string
+		lineageTag: 9a2a0b82-69ae-42ed-9ee3-087d0f61cfe4
+		summarizeBy: none
+		sourceColumn: state
+
+	column peer_level
+		dataType: string
+		lineageTag: 075c5b7d-b6dc-4583-adf4-a290a4ccedef
+		summarizeBy: none
+		sourceColumn: peer_level
+
+	column peer_count
+		dataType: int64
+		formatString: #,0
+		lineageTag: 05273012-3241-4825-bd45-045ee942b8b2
+		summarizeBy: none
+		sourceColumn: peer_count
+
+	column total_claims
+		dataType: int64
+		formatString: #,0
+		lineageTag: 15337106-023c-439b-84ce-659b895e4e46
+		summarizeBy: sum
+		sourceColumn: total_claims
+
+	column total_drug_cost
+		dataType: double
+		lineageTag: 534f9c4d-c2b1-49fa-96e1-3f8bc33e170c
+		summarizeBy: sum
+		sourceColumn: total_drug_cost
+
+	column total_beneficiaries
+		dataType: int64
+		formatString: #,0
+		lineageTag: 0c4ba594-8bdf-47ac-ad9b-cf4cebd09069
+		summarizeBy: sum
+		sourceColumn: total_beneficiaries
+
+	column cost_per_beneficiary
+		dataType: double
+		lineageTag: c03bb1f2-cb6b-4051-a365-3293f0166b2c
+		summarizeBy: sum
+		sourceColumn: cost_per_beneficiary
+
+	column brand_share
+		dataType: double
+		lineageTag: 55c801d0-88ae-476a-8f63-2936b9ee152d
+		summarizeBy: sum
+		sourceColumn: brand_share
+
+	column opioid_share
+		dataType: double
+		lineageTag: d938fb8e-3951-4d92-a003-f6a19d128d41
+		summarizeBy: sum
+		sourceColumn: opioid_share
+
+	column opioid_la_share
+		dataType: double
+		lineageTag: ac2a6b21-91d4-4c10-b2eb-0bce7b0ba74d
+		summarizeBy: sum
+		sourceColumn: opioid_la_share
+
+	column day_supply_per_claim
+		dataType: double
+		lineageTag: d9982f3b-e197-4ed1-b610-af2296d0a888
+		summarizeBy: sum
+		sourceColumn: day_supply_per_claim
+
+	column payments_usd
+		dataType: double
+		lineageTag: 1ca6cb81-aa61-4086-8e73-6ecb2678c4f2
+		summarizeBy: sum
+		sourceColumn: payments_usd
+
+	column z_score
+		dataType: double
+		lineageTag: 511a5d00-0f6b-41e4-8cb3-e4875ae53301
+		summarizeBy: sum
+		sourceColumn: z_score
+
+	column iforest_score
+		dataType: double
+		lineageTag: 6820a1c2-cfaa-439a-b9b2-92b4ae3c940a
+		summarizeBy: sum
+		sourceColumn: iforest_score
+
+	column risk_score
+		dataType: double
+		lineageTag: f29ef0ff-19c8-4247-bd49-12785a558df0
+		summarizeBy: sum
+		sourceColumn: risk_score
+
+	column risk_rank
+		dataType: int64
+		formatString: #,0
+		lineageTag: d4a44002-d7ba-4cc1-ad11-a561def1035c
+		summarizeBy: none
+		sourceColumn: risk_rank
+
+	column reasons
+		dataType: string
+		lineageTag: d453c1c8-c981-40f5-a0da-735a3c3c5200
+		summarizeBy: none
+		sourceColumn: reasons
+
+	column excluded_after
+		dataType: boolean
+		lineageTag: 3cc6afd2-df08-49e8-897e-5423968b86e2
+		summarizeBy: none
+		sourceColumn: excluded_after
 
 	partition Risk = m
 		mode: import
 		source =
-			let
-				Files = Folder.Files(DataFolder & "\risk_prescriber_year"),
-				Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
-				Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
-				Kept = Table.SelectColumns(Combined, {"prescriber_id", "data_year", "specialty", "state", "peer_level", "peer_count", "total_claims", "total_drug_cost", "total_beneficiaries", "cost_per_beneficiary", "brand_share", "opioid_share", "opioid_la_share", "day_supply_per_claim", "payments_usd", "z_score", "iforest_score", "risk_score", "risk_rank", "reasons", "excluded_after"}),
-				Typed = Table.TransformColumnTypes(Kept, {{"prescriber_id", type text}, {"data_year", Int64.Type}, {"specialty", type text}, {"state", type text}, {"peer_level", type text}, {"peer_count", Int64.Type}, {"total_claims", Int64.Type}, {"total_drug_cost", type number}, {"total_beneficiaries", Int64.Type}, {"cost_per_beneficiary", type number}, {"brand_share", type number}, {"opioid_share", type number}, {"opioid_la_share", type number}, {"day_supply_per_claim", type number}, {"payments_usd", type number}, {"z_score", type number}, {"iforest_score", type number}, {"risk_score", type number}, {"risk_rank", Int64.Type}, {"reasons", type text}, {"excluded_after", type logical}})
-			in
-				Typed
+				let
+					Files = Folder.Files(DataFolder & "\risk_prescriber_year"),
+					Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
+					Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
+					Kept = Table.SelectColumns(Combined, {"prescriber_id", "data_year", "specialty", "state", "peer_level", "peer_count", "total_claims", "total_drug_cost", "total_beneficiaries", "cost_per_beneficiary", "brand_share", "opioid_share", "opioid_la_share", "day_supply_per_claim", "payments_usd", "z_score", "iforest_score", "risk_score", "risk_rank", "reasons", "excluded_after"}),
+					Typed = Table.TransformColumnTypes(Kept, {{"prescriber_id", type text}, {"data_year", Int64.Type}, {"specialty", type text}, {"state", type text}, {"peer_level", type text}, {"peer_count", Int64.Type}, {"total_claims", Int64.Type}, {"total_drug_cost", type number}, {"total_beneficiaries", Int64.Type}, {"cost_per_beneficiary", type number}, {"brand_share", type number}, {"opioid_share", type number}, {"opioid_la_share", type number}, {"day_supply_per_claim", type number}, {"payments_usd", type number}, {"z_score", type number}, {"iforest_score", type number}, {"risk_score", type number}, {"risk_rank", Int64.Type}, {"reasons", type text}, {"excluded_after", type logical}})
+				in
+					Typed
+

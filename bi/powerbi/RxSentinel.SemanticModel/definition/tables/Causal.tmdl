@@ -1,46 +1,53 @@
 /// Event-study estimates: change in the paid brand's share of claims by years since first payment.
 table Causal
+	lineageTag: d30a9435-eabb-426c-aee7-445071776678
 
 	column brand
 		dataType: string
+		lineageTag: 300eb14d-7c2a-4355-9a07-091e37ebd1bc
 		summarizeBy: none
 		sourceColumn: brand
 
 	column e
 		dataType: int64
 		formatString: #,0
+		lineageTag: 31465bc1-6665-4809-aafb-d28e68358f1f
 		summarizeBy: sum
 		sourceColumn: e
 
 	column att
 		dataType: double
+		lineageTag: 0d344c3f-8e94-4682-ae26-c76bf2a6a1d7
 		summarizeBy: sum
 		sourceColumn: att
 
 	column lo
 		dataType: double
+		lineageTag: 50a65789-facb-4197-ab5f-0ed393ba383b
 		summarizeBy: sum
 		sourceColumn: lo
 
 	column hi
 		dataType: double
+		lineageTag: 44a7781f-1609-46ab-a901-a0b0b4b261de
 		summarizeBy: sum
 		sourceColumn: hi
 
 	column n_treated
 		dataType: double
+		lineageTag: 3f9141d0-40b6-4d5f-a56b-860117114ec9
 		summarizeBy: sum
 		sourceColumn: n_treated
-
 
 	partition Causal = m
 		mode: import
 		source =
-			let
-				Files = Folder.Files(DataFolder & "\causal_event_study"),
-				Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
-				Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
-				Kept = Table.SelectColumns(Combined, {"brand", "e", "att", "lo", "hi", "n_treated"}),
-				Typed = Table.TransformColumnTypes(Kept, {{"brand", type text}, {"e", Int64.Type}, {"att", type number}, {"lo", type number}, {"hi", type number}, {"n_treated", type number}})
-			in
-				Typed
+				let
+					Files = Folder.Files(DataFolder & "\causal_event_study"),
+					Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
+					Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
+					Kept = Table.SelectColumns(Combined, {"brand", "e", "att", "lo", "hi", "n_treated"}),
+					Typed = Table.TransformColumnTypes(Kept, {{"brand", type text}, {"e", Int64.Type}, {"att", type number}, {"lo", type number}, {"hi", type number}, {"n_treated", type number}})
+				in
+					Typed
+

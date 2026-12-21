@@ -1,0 +1,222 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "4f3b4e1701c092135540",
+  "position": {
+    "x": 9.085229478198185,
+    "y": 20.441766325945917,
+    "z": 0,
+    "height": 774.51581301639533,
+    "width": 1910.1694977911684,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Validation"
+                    }
+                  },
+                  "Property": "data_year"
+                }
+              },
+              "queryRef": "Validation.data_year",
+              "nativeQueryRef": "data_year"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Validation"
+                    }
+                  },
+                  "Property": "score"
+                }
+              },
+              "queryRef": "Validation.score",
+              "nativeQueryRef": "score"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Validation"
+                        }
+                      },
+                      "Property": "k"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(Validation.k)",
+              "nativeQueryRef": "k"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Validation"
+                        }
+                      },
+                      "Property": "prescribers"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(Validation.prescribers)",
+              "nativeQueryRef": "prescribers"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Validation"
+                        }
+                      },
+                      "Property": "positives"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(Validation.positives)",
+              "nativeQueryRef": "positives"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Validation"
+                        }
+                      },
+                      "Property": "hits"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(Validation.hits)",
+              "nativeQueryRef": "hits"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Validation"
+                        }
+                      },
+                      "Property": "precision_at_k"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(Validation.precision_at_k)",
+              "nativeQueryRef": "precision_at_k"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Validation"
+                        }
+                      },
+                      "Property": "lift"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(Validation.lift)",
+              "nativeQueryRef": "lift"
+            }
+          ]
+        }
+      }
+    },
+    "objects": {
+      "grid": [
+        {
+          "properties": {
+            "textSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "14D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Back-test: of the top 1,100 scored prescribers each year, how many were later excluded by OIG (recent years have had less time for exclusions to happen)'"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "14D"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

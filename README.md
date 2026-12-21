@@ -3,7 +3,7 @@
 [![ci](https://github.com/AshokReddy010/medicare-cost-analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/AshokReddy010/medicare-cost-analysis/actions/workflows/ci.yml)
 [![pipeline](https://github.com/AshokReddy010/medicare-cost-analysis/actions/workflows/pipeline.yml/badge.svg)](https://github.com/AshokReddy010/medicare-cost-analysis/actions/workflows/pipeline.yml)
 
-**▶ [Live review desk](https://rxsentinel-4q2x.onrender.com)** &nbsp; [How it works](#how-it-works) &nbsp; [Design](docs/DESIGN.md) &nbsp; [Decisions](docs/adr/README.md) &nbsp; [Incidents](docs/INCIDENTS.md) &nbsp; [Runbook](docs/RUNBOOK.md)
+**▶ [Live review desk](https://rxsentinel-4q2x.onrender.com)** &nbsp; [Tableau dashboard](https://public.tableau.com/app/profile/ashok.reddy.bhimavarapu/viz/RxSentinelMedicarePartDPrescriberRisk/PrescriberRiskOverview) &nbsp; [Power BI report](bi/powerbi/README.md) &nbsp; [How it works](#how-it-works) &nbsp; [Design](docs/DESIGN.md) &nbsp; [Decisions](docs/adr/README.md) &nbsp; [Incidents](docs/INCIDENTS.md) &nbsp; [Runbook](docs/RUNBOOK.md)
 
 Which of Medicare's ~1.1 million Part D prescribers stand far outside their own peers, on what, and does industry
 money change what doctors prescribe? RxSentinel lands five years of public CMS prescribing, Open Payments and OIG

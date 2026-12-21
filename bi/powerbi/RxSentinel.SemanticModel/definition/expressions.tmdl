@@ -1,0 +1,6 @@
+/// Folder holding the unzipped public export (public-export.zip from the serving-data release).
+expression DataFolder = "C:\RxSentinel\public" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 9cffc02b-ed64-4eca-8df9-c35e47a09df7
+
+	annotation PBI_ResultType = Text
+

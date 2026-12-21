@@ -1,65 +1,75 @@
 /// Precision and lift against later OIG exclusions.
 table Validation
+	lineageTag: 9210dd94-247e-419d-bc2d-af3762655204
 
 	column data_year
 		dataType: int64
 		formatString: 0
+		lineageTag: 482b401c-9f68-4369-bba1-ef69ff45ea75
 		summarizeBy: none
 		sourceColumn: data_year
 
 	column score
 		dataType: string
+		lineageTag: 5a2ebabe-b248-4d27-9524-64adfbbdab37
 		summarizeBy: none
 		sourceColumn: score
 
 	column k
 		dataType: int64
 		formatString: #,0
+		lineageTag: 24de0ee3-1adb-458f-9d2d-614c11a874cc
 		summarizeBy: sum
 		sourceColumn: k
 
 	column prescribers
 		dataType: int64
 		formatString: #,0
+		lineageTag: 695a9f33-e301-4c40-9fe6-b9292ed8e8d7
 		summarizeBy: sum
 		sourceColumn: prescribers
 
 	column positives
 		dataType: int64
 		formatString: #,0
+		lineageTag: 427d1116-135e-4ed4-9238-33599436acf6
 		summarizeBy: sum
 		sourceColumn: positives
 
 	column base_rate
 		dataType: double
+		lineageTag: 5c5ceaa2-d10d-4dfb-ad63-3b23f487391e
 		summarizeBy: sum
 		sourceColumn: base_rate
 
 	column hits
 		dataType: int64
 		formatString: #,0
+		lineageTag: 3ec045c9-abae-4020-8ebc-58687b5d6685
 		summarizeBy: sum
 		sourceColumn: hits
 
 	column precision_at_k
 		dataType: double
+		lineageTag: 91e2d5ce-8d2d-4dd9-aa46-54ab2e4e29fb
 		summarizeBy: sum
 		sourceColumn: precision_at_k
 
 	column lift
 		dataType: double
+		lineageTag: 07122dc9-ba3a-43a9-9380-a33a8edecf98
 		summarizeBy: sum
 		sourceColumn: lift
-
 
 	partition Validation = m
 		mode: import
 		source =
-			let
-				Files = Folder.Files(DataFolder & "\risk_validation"),
-				Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
-				Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
-				Kept = Table.SelectColumns(Combined, {"data_year", "score", "k", "prescribers", "positives", "base_rate", "hits", "precision_at_k", "lift"}),
-				Typed = Table.TransformColumnTypes(Kept, {{"data_year", Int64.Type}, {"score", type text}, {"k", Int64.Type}, {"prescribers", Int64.Type}, {"positives", Int64.Type}, {"base_rate", type number}, {"hits", Int64.Type}, {"precision_at_k", type number}, {"lift", type number}})
-			in
-				Typed
+				let
+					Files = Folder.Files(DataFolder & "\risk_validation"),
+					Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
+					Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
+					Kept = Table.SelectColumns(Combined, {"data_year", "score", "k", "prescribers", "positives", "base_rate", "hits", "precision_at_k", "lift"}),
+					Typed = Table.TransformColumnTypes(Kept, {{"data_year", Int64.Type}, {"score", type text}, {"k", Int64.Type}, {"prescribers", Int64.Type}, {"positives", Int64.Type}, {"base_rate", type number}, {"hits", Int64.Type}, {"precision_at_k", type number}, {"lift", type number}})
+				in
+					Typed
+

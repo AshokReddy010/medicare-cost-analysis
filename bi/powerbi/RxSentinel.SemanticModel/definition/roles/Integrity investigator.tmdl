@@ -1,3 +1,6 @@
 /// Investigators see every state.
 role 'Integrity investigator'
 	modelPermission: read
+
+	annotation PBI_Id = 349df15703f64311b82c473e68b68883
+
