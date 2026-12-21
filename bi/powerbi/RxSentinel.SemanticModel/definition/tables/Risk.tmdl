@@ -156,7 +156,7 @@ table Risk
 	partition Risk = m
 		mode: import
 		source =
-				let
+			let
 				Files = Folder.Files(DataFolder & "\risk_prescriber_year"),
 				Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
 				Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),

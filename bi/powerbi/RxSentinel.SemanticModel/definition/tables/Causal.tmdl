@@ -36,7 +36,7 @@ table Causal
 	partition Causal = m
 		mode: import
 		source =
-				let
+			let
 				Files = Folder.Files(DataFolder & "\causal_event_study"),
 				Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
 				Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),

@@ -55,7 +55,7 @@ table Validation
 	partition Validation = m
 		mode: import
 		source =
-				let
+			let
 				Files = Folder.Files(DataFolder & "\risk_validation"),
 				Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
 				Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
