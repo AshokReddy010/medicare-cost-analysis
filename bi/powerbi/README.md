@@ -55,6 +55,13 @@ Hovering a specialty bar on the Overview shows a report-page tooltip with that s
 - **Row-level security.** The `State analyst` role filters `Risk` to the states mapped to the signed-in user in
   `AnalystStates` (dynamic RLS with `USERPRINCIPALNAME()`), mirroring the Unity Catalog row filter on the governed
   tables. `Integrity investigator` sees every state.
+
+  Security must not change the yardstick. Computed naively, "national" means "the rows you can see", so an analyst
+  restricted to Oklahoma and Texas saw a national rate of 0.55% and Oklahoma at 1.61×. The national counts now live
+  in two columns on `Year` that are calculated at refresh, before security applies, so the analyst sees the true
+  0.74% and Oklahoma at 1.27×, the same figures as the unrestricted report:
+
+  ![The States page viewed as a State analyst: only Oklahoma and Texas, national rate still 0.74%](../../docs/images/powerbi-rls.jpg)
 - **Custom theme.** `StaticResources/RegisteredResources/RxSentinel.json` carries the RxSentinel palette and type, the
   same as the web app.
 
@@ -68,7 +75,7 @@ Hovering a specialty bar on the Overview shows a report-page tooltip with that s
 3. Select *Refresh*. The first refresh imports about 5.1 million prescriber-years and takes several minutes; Power BI
    keeps the imported data in `.pbi/cache.abf`, which `.gitignore` leaves out of the repository.
 4. Test the security role with *Modeling → View as → State analyst* and *Other user* = `analyst.tx@example.org`: only
-   Texas and Oklahoma remain.
+   Texas and Oklahoma remain, and the national rate stays at 0.74%.
 
 In Power BI Desktop the page buttons in the header and the Back button need Ctrl+click; in the Power BI service a plain
 click works.
