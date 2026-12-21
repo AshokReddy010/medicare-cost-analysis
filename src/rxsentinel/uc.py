@@ -54,7 +54,10 @@ def client():  # pragma: no cover - needs a workspace
     return WorkspaceClient()
 
 
-def ensure_layout(layout: Layout = Layout(), w=None) -> None:  # pragma: no cover - needs a workspace
+DEFAULT_LAYOUT = Layout()
+
+
+def ensure_layout(layout: Layout = DEFAULT_LAYOUT, w=None) -> None:  # pragma: no cover - needs a workspace
     from databricks.sdk.errors import ResourceAlreadyExists
     from databricks.sdk.service.catalog import VolumeType
 
@@ -77,7 +80,7 @@ def ensure_layout(layout: Layout = Layout(), w=None) -> None:  # pragma: no cove
         pass
 
 
-def publish_tree(local_root: Path, layout: Layout = Layout(), w=None) -> list[str]:  # pragma: no cover
+def publish_tree(local_root: Path, layout: Layout = DEFAULT_LAYOUT, w=None) -> list[str]:  # pragma: no cover
     """Upload every file under ``local_root`` to the landing volume, keeping relative paths. Parquet files are
     uploaded before manifests, so a manifest in the volume always points at a file that is already there."""
     w = w or client()
@@ -93,7 +96,9 @@ def publish_tree(local_root: Path, layout: Layout = Layout(), w=None) -> list[st
     return done
 
 
-def remote_manifest(source: str, year: int | str, layout: Layout = Layout(), w=None) -> dict | None:  # pragma: no cover
+def remote_manifest(
+    source: str, year: int | str, layout: Layout = DEFAULT_LAYOUT, w=None
+) -> dict | None:  # pragma: no cover
     """The manifest already in the volume for this source-year, or None. Lets CI skip a 9 GB download when the
     publisher has not changed the file since the last run."""
     import json
