@@ -1,0 +1,8 @@
+relationship 3ac1622d-86e0-56df-beb7-5782214e8cc0
+	fromColumn: Risk.data_year
+	toColumn: Year.Year
+
+relationship 48579081-7188-5466-ab0f-59c8cfca303b
+	fromColumn: Validation.data_year
+	toColumn: Year.Year
+

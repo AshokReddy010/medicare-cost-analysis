@@ -1,0 +1,21 @@
+/// Rows of the prescriber profile table on the drill-through page.
+table 'Profile metric'
+	lineageTag: 85c9ad41-a2ee-50cf-b488-2806aa632431
+
+	column Metric
+		dataType: string
+		lineageTag: 19aec07d-25e5-5401-a306-304bd641c607
+		summarizeBy: none
+		sourceColumn: [Metric]
+		sortByColumn: Order
+
+	column Order
+		dataType: int64
+		isHidden
+		lineageTag: f0c0de29-76f2-53a7-9853-e9bbe8ee9e6b
+		summarizeBy: none
+		sourceColumn: [Order]
+
+	partition 'Profile metric' = calculated
+		mode: import
+		source = DATATABLE ( "Metric", STRING, "Order", INTEGER, { { "Drug cost per patient", 1 }, { "Opioid share of claims", 2 }, { "Long-acting opioid share", 3 }, { "Brand-name share", 4 }, { "Days supplied per claim", 5 }, { "Industry payments received", 6 } } )

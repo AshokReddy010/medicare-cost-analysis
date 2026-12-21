@@ -1,6 +1,7 @@
 model Model
 	culture: en-US
 	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
 	sourceQueryCulture: en-US
 	dataAccessOptions
 		legacyRedirects
@@ -10,11 +11,15 @@ annotation PBI_QueryOrder = ["Risk","Validation","Causal","AnalystStates","DataF
 
 annotation PBI_ProTooling = ["DevMode"]
 
+ref table Metrics
 ref table Risk
 ref table Validation
 ref table Causal
+ref table Year
+ref table 'Flag reason'
+ref table 'Profile metric'
+ref table 'Specialty metric'
 ref table AnalystStates
 
 ref role 'State analyst'
 ref role 'Integrity investigator'
-

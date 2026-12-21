@@ -1,0 +1,15 @@
+/// Year dimension shared by the scored prescribers and the back-test.
+table Year
+	lineageTag: 944c354b-88d1-5272-b008-f7e058b96581
+
+	column Year
+		dataType: int64
+		formatString: 0
+		isKey
+		lineageTag: 5a4a6ed4-5fae-5add-b755-81e005c67856
+		summarizeBy: none
+		sourceColumn: [Value]
+
+	partition Year = calculated
+		mode: import
+		source = GENERATESERIES ( 2020, 2024, 1 )

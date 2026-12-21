@@ -1,0 +1,21 @@
+/// Choices for the specialty chart. Disconnected: the measure 'Specialty value' reads the selection.
+table 'Specialty metric'
+	lineageTag: 31ac4267-8005-55ef-8e6b-1d3ad8125936
+
+	column Metric
+		dataType: string
+		lineageTag: e68d1a9a-9d0e-5f1d-877c-b46f5bdffd66
+		summarizeBy: none
+		sourceColumn: [Metric]
+		sortByColumn: Order
+
+	column Order
+		dataType: int64
+		isHidden
+		lineageTag: 3e5f7a91-0fb7-5fe9-a9ed-704d8a14a68e
+		summarizeBy: none
+		sourceColumn: [Order]
+
+	partition 'Specialty metric' = calculated
+		mode: import
+		source = DATATABLE ( "Metric", STRING, "Order", INTEGER, { { "Flag rate vs national", 1 }, { "Flag rate", 2 }, { "Flagged drug cost", 3 } } )

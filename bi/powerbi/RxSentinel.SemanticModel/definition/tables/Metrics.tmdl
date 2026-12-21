@@ -1,0 +1,268 @@
+/// All measures, grouped in display folders.
+table Metrics
+	lineageTag: 0f88041b-249b-56ea-8a19-a6f0b727547a
+
+	/// Prescriber-years with a risk score.
+	measure 'Prescribers scored' = COUNTROWS ( Risk )
+		formatString: #,0
+		displayFolder: Volume
+		lineageTag: 5ea315aa-a313-5b95-981a-5b160a03281b
+
+	/// Prescribers in the top 1% of their year (risk score 99 or more), the same rule as the review desk.
+	measure 'Flagged prescribers' = CALCULATE ( COUNTROWS ( Risk ), KEEPFILTERS ( Risk[risk_score] >= 99 ) )
+		formatString: #,0
+		displayFolder: Volume
+		lineageTag: 1dcbd415-27c1-56d6-9d7c-48efdce9fe58
+
+	/// Flagged prescribers in the year before the latest year in the filter.
+	measure 'Flagged prescribers PY' =
+			VAR y = MAX ( 'Year'[Year] )
+			RETURN CALCULATE ( [Flagged prescribers], 'Year'[Year] = y - 1 )
+		formatString: #,0
+		displayFolder: Volume
+		lineageTag: 860132d1-1a2e-56d2-b8c4-4c15b47951b7
+
+	measure 'Flagged prescribers YoY %' = DIVIDE ( [Flagged prescribers] - [Flagged prescribers PY], [Flagged prescribers PY] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Volume
+		lineageTag: d35a28c7-761a-5fc1-94ae-03e5d614caad
+
+	/// Card subtitle: change from the previous year.
+	measure 'Flagged prescribers note' =
+			VAR y = MAX ( 'Year'[Year] )
+			RETURN
+			    IF (
+			        ISBLANK ( [Flagged prescribers PY] ),
+			        "First year in the data",
+			        FORMAT ( [Flagged prescribers YoY %], "+0.0%;-0.0%" ) & " vs " & ( y - 1 )
+			    )
+		displayFolder: Labels
+		lineageTag: 8449cc79-c970-547c-a2e9-8274d206f6cc
+
+	/// Share of scored prescribers who are flagged.
+	measure 'Flag rate' = DIVIDE ( [Flagged prescribers], [Prescribers scored] )
+		formatString: 0.00%
+		displayFolder: Rates
+		lineageTag: 6175bf17-0220-5236-b9a1-d10db42efa22
+
+	/// Flag rate for the whole country in the same years, ignoring state and specialty filters.
+	measure 'National flag rate' = CALCULATE ( [Flag rate], REMOVEFILTERS ( Risk[state] ), REMOVEFILTERS ( Risk[specialty] ) )
+		formatString: 0.00%
+		displayFolder: Rates
+		lineageTag: d916d20b-3f14-57a6-adf5-541e9312a3a2
+
+	/// How many times the national flag rate. 1.00× is the national rate.
+	measure 'Flag rate vs national' = DIVIDE ( [Flag rate], [National flag rate] )
+		formatString: 0.00"×"
+		displayFolder: Rates
+		lineageTag: 86efa308-3681-5cff-bb4b-5e6b8dc15de3
+
+	measure 'Flag rate note' = "of " & FORMAT ( [Prescribers scored], "#,0" ) & " prescribers scored"
+		displayFolder: Labels
+		lineageTag: 6b5a0c72-bce7-56c8-b00d-ff323b9ce21e
+
+	/// Part D drug cost.
+	measure 'Drug cost' = SUM ( Risk[total_drug_cost] )
+		formatString: \$#,0
+		displayFolder: Spending
+		lineageTag: 14f08846-abe2-59bd-be4e-13df828b364b
+
+	/// Part D drug cost written by flagged prescribers.
+	measure 'Flagged drug cost' = CALCULATE ( [Drug cost], KEEPFILTERS ( Risk[risk_score] >= 99 ) )
+		formatString: \$#,0
+		displayFolder: Spending
+		lineageTag: 33ed4579-b149-5d3d-a93c-7f3cfd6acea9
+
+	/// Flagged prescribers' share of all Part D drug cost.
+	measure 'Flagged cost share' = DIVIDE ( [Flagged drug cost], [Drug cost] )
+		formatString: 0.0%
+		displayFolder: Spending
+		lineageTag: dad0a7f4-71ee-520b-bb72-4c09562582e4
+
+	measure 'Flagged cost note' = FORMAT ( [Flagged cost share], "0.0%" ) & " of $" & FORMAT ( [Drug cost] / 1e9, "#,0" ) & "B in Part D"
+		displayFolder: Labels
+		lineageTag: 185adeeb-4d3a-53ed-b4e0-c2a9cfaad843
+
+	/// The measure picked in the specialty chart's switch.
+	measure 'Specialty value' =
+			SWITCH (
+			    SELECTEDVALUE ( 'Specialty metric'[Order], 1 ),
+			    1, [Flag rate vs national],
+			    2, [Flag rate],
+			    3, [Flagged drug cost],
+			    BLANK ()
+			)
+		displayFolder: Rates
+		lineageTag: 941c09fe-b00d-5f1b-8c72-6adc36fc776d
+
+		formatStringDefinition = SWITCH ( SELECTEDVALUE ( 'Specialty metric'[Order], 1 ), 1, "0.00×", 2, "0.00%", 3, "$#,0", "0.00" )
+
+	measure 'Median cost per patient' = MEDIAN ( Risk[cost_per_beneficiary] )
+		formatString: \$#,0
+		displayFolder: Spending
+		lineageTag: 65df00ba-1d24-5cbc-b060-57e671ee4f2c
+
+	/// Flagged prescribers whose reasons cite the reason in context.
+	measure 'Flagged citing reason' =
+			SWITCH (
+			    SELECTEDVALUE ( 'Flag reason'[Reason] ),
+			    "Long-acting opioid share", CALCULATE ( [Flagged prescribers], KEEPFILTERS ( Risk[cites_long_acting_opioid] = TRUE () ) ),
+			    "Opioid share of claims", CALCULATE ( [Flagged prescribers], KEEPFILTERS ( Risk[cites_opioid_share] = TRUE () ) ),
+			    "Industry payments received", CALCULATE ( [Flagged prescribers], KEEPFILTERS ( Risk[cites_industry_payments] = TRUE () ) ),
+			    "Drug cost per patient", CALCULATE ( [Flagged prescribers], KEEPFILTERS ( Risk[cites_cost_per_patient] = TRUE () ) ),
+			    "Brand-name share", CALCULATE ( [Flagged prescribers], KEEPFILTERS ( Risk[cites_brand_share] = TRUE () ) ),
+			    "Days supplied per claim", CALCULATE ( [Flagged prescribers], KEEPFILTERS ( Risk[cites_days_supplied] = TRUE () ) ),
+			    BLANK ()
+			)
+		formatString: #,0
+		displayFolder: Reasons
+		lineageTag: ea7e693a-6183-5af7-9f75-f9540fb6f50b
+
+	/// A prescriber can cite several reasons, so the shares add up to more than 100%.
+	measure 'Share of flagged citing reason' = DIVIDE ( [Flagged citing reason], [Flagged prescribers] )
+		formatString: 0%
+		displayFolder: Reasons
+		lineageTag: 014612a0-998e-5852-b9f0-00cf4234ee62
+
+	/// Precision among the top k scores divided by the base rate of later exclusion. Pick one k and one method.
+	measure 'Back-test lift' = AVERAGE ( Validation[lift] )
+		formatString: 0.0"×"
+		displayFolder: Back-test
+		lineageTag: 5f40c176-9c29-5935-8f61-748b3e5527ff
+
+	/// Top-k prescribers later excluded by OIG.
+	measure 'Back-test hits' = SUM ( Validation[hits] )
+		formatString: #,0
+		displayFolder: Back-test
+		lineageTag: fcec90fd-4072-53e1-b018-eff4768a9420
+
+	measure 'Back-test precision' = AVERAGE ( Validation[precision_at_k] )
+		formatString: 0.0%
+		displayFolder: Back-test
+		lineageTag: 5bbba7c1-1ccc-5e52-8ac8-98cd488e5842
+
+	/// Share of all scored prescribers later excluded.
+	measure 'Back-test base rate' = AVERAGE ( Validation[base_rate] )
+		formatString: 0.000%
+		displayFolder: Back-test
+		lineageTag: d29f7845-643b-5e51-a0a6-868f5e019f05
+
+	/// Scored prescribers later excluded by OIG, whatever their score.
+	measure 'Later exclusions' = MAX ( Validation[positives] )
+		formatString: #,0
+		displayFolder: Back-test
+		lineageTag: 65cb26d5-4f16-518e-8bcb-09dffdd946e9
+
+	/// Headline lift: the combined score's top 1,000 in the selected year.
+	measure 'Back-test lift, top 1,000' = CALCULATE ( [Back-test lift], Validation[score] = "combined", Validation[k] = 1000 )
+		formatString: 0.0"×"
+		displayFolder: Back-test
+		lineageTag: 08bce0f9-a7f0-5127-9596-833791374ac0
+
+	measure 'Back-test note' =
+			VAR h = CALCULATE ( [Back-test hits], Validation[score] = "combined", Validation[k] = 1000 )
+			RETURN FORMAT ( h, "#,0" ) & " of the top 1,000 later excluded"
+		displayFolder: Labels
+		lineageTag: a20124e8-7db3-5852-a72d-649d3f2ddf68
+
+	/// Same idea over every flagged prescriber (top 1%), not only the top 1,000.
+	measure 'Lift among all flagged' =
+			VAR p = DIVIDE ( CALCULATE ( COUNTROWS ( Risk ), KEEPFILTERS ( Risk[risk_score] >= 99 ), Risk[excluded_after] = TRUE () ), [Flagged prescribers] )
+			VAR b = DIVIDE ( CALCULATE ( COUNTROWS ( Risk ), Risk[excluded_after] = TRUE () ), [Prescribers scored] )
+			RETURN DIVIDE ( p, b )
+		formatString: 0.0"×"
+		displayFolder: Back-test
+		lineageTag: c9c6d7ff-3637-5dc3-bce3-e2c34760f88e
+
+	/// Change in the paid brand's share of claims, in percentage points of share.
+	measure 'Effect estimate' = AVERAGE ( Causal[att] )
+		formatString: +0.000%;-0.000%;0.000%
+		displayFolder: Payments study
+		lineageTag: 4275fc62-f509-5419-9298-ae3979ae5008
+
+	measure 'Effect lower 95%' = AVERAGE ( Causal[lo] )
+		formatString: +0.000%;-0.000%;0.000%
+		displayFolder: Payments study
+		lineageTag: ce74159f-c89c-5461-814a-fd59cb173d00
+
+	measure 'Effect upper 95%' = AVERAGE ( Causal[hi] )
+		formatString: +0.000%;-0.000%;0.000%
+		displayFolder: Payments study
+		lineageTag: 13586c4b-bb7c-579a-8a26-6c10e7ae5cf9
+
+	measure 'Paid prescribers' = SUM ( Causal[n_treated] )
+		formatString: #,0
+		displayFolder: Payments study
+		lineageTag: 2a45cf41-91c2-5985-a2f4-38bbfdf4b622
+
+	/// The drilled-through prescriber's value for the metric in context.
+	measure 'Prescriber value' =
+			SWITCH (
+			    SELECTEDVALUE ( 'Profile metric'[Order] ),
+			    1, MAX ( Risk[cost_per_beneficiary] ),
+			    2, MAX ( Risk[opioid_share] ),
+			    3, MAX ( Risk[opioid_la_share] ),
+			    4, MAX ( Risk[brand_share] ),
+			    5, MAX ( Risk[day_supply_per_claim] ),
+			    6, MAX ( Risk[payments_usd] ),
+			    BLANK ()
+			)
+		displayFolder: Profile
+		lineageTag: fdf12a6e-0933-5a01-b9a5-4f5674c784e7
+
+		formatStringDefinition = SWITCH ( SELECTEDVALUE ( 'Profile metric'[Order] ), 1, "$#,0", 2, "0.0%", 3, "0.0%", 4, "0.0%", 5, "0.0", 6, "$#,0", "0.0" )
+
+	/// Median among prescribers with the same specialty and state in the same year. Clears every filter on Risk
+	/// first, because a drill-through from a table row carries all of that row's values as filters.
+	measure 'Peer median' =
+			VAR sp = SELECTEDVALUE ( Risk[specialty] )
+			VAR st = SELECTEDVALUE ( Risk[state] )
+			RETURN
+			    CALCULATE (
+			        SWITCH (
+			            SELECTEDVALUE ( 'Profile metric'[Order] ),
+			            1, MEDIAN ( Risk[cost_per_beneficiary] ),
+			            2, MEDIAN ( Risk[opioid_share] ),
+			            3, MEDIAN ( Risk[opioid_la_share] ),
+			            4, MEDIAN ( Risk[brand_share] ),
+			            5, MEDIAN ( Risk[day_supply_per_claim] ),
+			            6, MEDIAN ( Risk[payments_usd] ),
+			            BLANK ()
+			        ),
+			        REMOVEFILTERS ( Risk ),
+			        Risk[specialty] = sp,
+			        Risk[state] = st
+			    )
+		displayFolder: Profile
+		lineageTag: 836fbd17-71f9-537f-9aa2-8ab2687d2f40
+
+		formatStringDefinition = SWITCH ( SELECTEDVALUE ( 'Profile metric'[Order] ), 1, "$#,0", 2, "0.0%", 3, "0.0%", 4, "0.0%", 5, "0.0", 6, "$#,0", "0.0" )
+
+	measure 'Times peer median' = DIVIDE ( [Prescriber value], [Peer median] )
+		formatString: 0.0"×"
+		displayFolder: Profile
+		lineageTag: 8a55836f-f55e-5849-84a1-4b2d4b3333ab
+
+	measure 'Profile title' = "Prescriber " & SELECTEDVALUE ( Risk[prescriber_id], "(several)" ) & "  ·  " & SELECTEDVALUE ( Risk[specialty] ) & ", " & SELECTEDVALUE ( Risk[state] )
+		displayFolder: Labels
+		lineageTag: 74e19c85-ef9d-57fb-9d90-d1653a5e97fb
+
+	measure 'Risk score' = MAX ( Risk[risk_score] )
+		formatString: 0.0
+		displayFolder: Profile
+		lineageTag: 8c8a3bc1-48cb-5024-91b5-9359e31c73a1
+
+	measure 'Reasons text' = SELECTEDVALUE ( Risk[reasons], "Select one prescriber-year" )
+		displayFolder: Profile
+		lineageTag: c586843e-6d98-5920-8a61-be31126ff684
+
+	column Value
+		dataType: int64
+		isHidden
+		lineageTag: eab108c8-a12e-5564-afc5-356a6f1a9330
+		summarizeBy: none
+		sourceColumn: [Value]
+
+	partition Metrics = calculated
+		mode: import
+		source = ROW ( "Value", 0 )
