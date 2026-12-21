@@ -29,9 +29,11 @@ _Generated from the serving database by `rxsentinel.findings`._
 
 | | |
 | --- | --- |
-| **Power BI** ([report and model](bi/powerbi/README.md)): six pages on a star-schema model with 36 described DAX measures, drill-through from the review queue to a prescriber's peer comparison, dynamic row-level security, and a back-test page. Saved as PBIP, so every measure and every visual is reviewed as code. | **Tableau** ([live on Tableau Public](https://public.tableau.com/app/profile/ashok.reddy.bhimavarapu/viz/RxSentinelMedicarePartDPrescriberRisk/PrescriberRiskOverview), [notes](bi/tableau/README.md)): states, specialties and trend linked by a filter action, a metric parameter, and FIXED level-of-detail expressions that keep the national yardstick still while a state is selected. |
+| **Power BI** ([report and model](bi/powerbi/README.md)): six pages on a star-schema model with 36 described DAX measures, drill-through from the review queue to a prescriber's peer comparison, dynamic row-level security, and a back-test page. Saved as PBIP, so every measure and every visual is reviewed as code. | **Tableau** ([live on Tableau Public](https://public.tableau.com/app/profile/ashok.reddy.bhimavarapu/viz/RxSentinelMedicarePartDPrescriberRisk/PrescriberRiskOverview), [notes](bi/tableau/README.md)): click a state to filter the specialty ranking and to draw its flag rate against the national rate by year. A metric parameter swaps the measure in every view, and FIXED level-of-detail expressions keep the national yardstick still while a state is selected. |
 
 ![Power BI overview: 8,382 prescribers flagged in 2024, $5.07bn of drug cost, 19.6× back-test lift](docs/images/powerbi-overview.jpg)
+
+![Tableau: Mississippi selected; its flag rate climbs above the national rate after 2020](docs/images/tableau-dashboard.jpg)
 
 ## Judge this repository in five minutes
 
