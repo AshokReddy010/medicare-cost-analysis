@@ -10,7 +10,7 @@
       "nodes": [
         {
           "location": {
-            "x": 0,
+            "x": 1420,
             "y": 86
           },
           "nodeIndex": "AnalystStates",
@@ -22,7 +22,7 @@
         },
         {
           "location": {
-            "x": 284,
+            "x": 1704,
             "y": 38
           },
           "nodeIndex": "Causal",
@@ -34,7 +34,7 @@
         },
         {
           "location": {
-            "x": 568,
+            "x": 1988,
             "y": 0
           },
           "nodeIndex": "Risk",
@@ -46,12 +46,77 @@
         },
         {
           "location": {
-            "x": 852,
+            "x": 2272,
             "y": 2
           },
           "nodeIndex": "Validation",
           "size": {
             "height": 296,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 0,
+            "y": 0
+          },
+          "nodeIndex": "Metrics",
+          "nodeLineageTag": "0f88041b-249b-56ea-8a19-a6f0b727547a",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 284,
+            "y": 86
+          },
+          "nodeIndex": "Flag reason",
+          "nodeLineageTag": "ec071a1e-eb9d-5a3e-8258-a0631840c486",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 568,
+            "y": 86
+          },
+          "nodeIndex": "Profile metric",
+          "nodeLineageTag": "85c9ad41-a2ee-50cf-b488-2806aa632431",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 852,
+            "y": 86
+          },
+          "nodeIndex": "Specialty metric",
+          "nodeLineageTag": "31ac4267-8005-55ef-8e6b-1d3ad8125936",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1136,
+            "y": 50
+          },
+          "nodeIndex": "Year",
+          "nodeLineageTag": "944c354b-88d1-5272-b008-f7e058b96581",
+          "size": {
+            "height": 200,
             "width": 234
           },
           "zIndex": 0
