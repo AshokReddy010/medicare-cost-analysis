@@ -46,8 +46,9 @@ table Metrics
 		displayFolder: Rates
 		lineageTag: 6175bf17-0220-5236-b9a1-d10db42efa22
 
-	/// Flag rate for the whole country in the same years, ignoring state and specialty filters.
-	measure 'National flag rate' = CALCULATE ( [Flag rate], REMOVEFILTERS ( Risk[state] ), REMOVEFILTERS ( Risk[specialty] ) )
+	/// Flag rate for the whole country in the years in the filter. Read from columns on Year that are calculated at
+	/// refresh, so row-level security cannot shrink it to the analyst's own states.
+	measure 'National flag rate' = DIVIDE ( SUM ( 'Year'[National flagged] ), SUM ( 'Year'[National scored] ) )
 		formatString: 0.00%
 		displayFolder: Rates
 		lineageTag: d916d20b-3f14-57a6-adf5-541e9312a3a2

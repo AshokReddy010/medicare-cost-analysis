@@ -10,6 +10,23 @@ table Year
 		summarizeBy: none
 		sourceColumn: [Value]
 
+	/// Calculated at refresh: prescribers scored nationally in the year. Calculated columns are not subject to row-
+	/// level security, so the national yardstick stays national for a state analyst.
+	column 'National scored' = CALCULATE ( COUNTROWS ( Risk ) )
+		dataType: int64
+		formatString: #,0
+		isHidden
+		lineageTag: 43598966-b9c7-59fd-ab2c-855bd298c169
+		summarizeBy: sum
+
+	/// Calculated at refresh: prescribers flagged nationally in the year (risk score 99 or more).
+	column 'National flagged' = CALCULATE ( COUNTROWS ( Risk ), Risk[risk_score] >= 99 )
+		dataType: int64
+		formatString: #,0
+		isHidden
+		lineageTag: b21ce4c5-6b9e-5ee6-87d6-06517f500192
+		summarizeBy: sum
+
 	partition Year = calculated
 		mode: import
 		source = GENERATESERIES ( 2020, 2024, 1 )

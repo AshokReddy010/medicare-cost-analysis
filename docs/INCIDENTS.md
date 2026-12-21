@@ -108,3 +108,16 @@ ID, but the other filters still described one prescriber, so the "peer group" wa
 
 **What changed.** `Peer median` now clears every filter on `Risk` and re-applies only specialty, state and year (the
 year comes from the `Year` dimension, which the clear leaves alone). The measure's description says why.
+
+## 9. Row-level security moved the national yardstick (2026-12-21)
+
+**What happened.** Testing the `State analyst` role as an analyst for Texas and Oklahoma, the "national" flag rate
+read 0.55% instead of 0.74%, and Oklahoma showed as 1.61 times the national rate instead of 1.27.
+
+**Why.** The national rate was a measure that removed the state filter. Row-level security is not a filter a measure
+can remove: it removes the rows. So for a restricted user "national" silently meant "my states", and every
+comparison on the page was against the wrong baseline, with no error to show it.
+
+**What changed.** The national counts are calculated columns on the `Year` dimension. They are computed at refresh,
+before security applies, so every user compares against the same national figure. Verified with *View as*: the
+analyst sees two states and the same 0.74% and 1.27× as the unrestricted report.
