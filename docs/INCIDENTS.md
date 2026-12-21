@@ -74,3 +74,37 @@ move, and it fails on the old code (450 missing outcome values) and passes on th
 
 **Lesson.** An estimator that cannot see the data must refuse to answer, not answer zero. Silent NaN-skipping in an
 aggregation is a correctness bug, not a convenience.
+
+## 6. A Power BI project that had never opened (2026-12-21)
+
+**What happened.** The PBIP project had been reviewed as text but never opened in Power BI Desktop. When it was,
+Desktop refused it: `TMDL Format Error: UnknownKeyword 'in'` in `tables/Causal`.
+
+**Why.** In three Power Query partitions the `let` line was indented one tab deeper than its `in` line. TMDL reads
+indentation as structure, so `in` landed outside the expression. Nothing in CI parses TMDL, so the error waited for the
+first person to open the file.
+
+**What changed.** The indentation is fixed, and the report is now checked the way a reader meets it: opened in Power
+BI Desktop, refreshed against the full 5.1 million rows, and every page looked at before a pull request is opened.
+
+## 7. A back-test table that added two cut-offs together (2026-12-21)
+
+**What happened.** The first Power BI validation page showed `k = 1,100` and lifts that matched nothing in the
+README (35.3× for 2020 instead of 15.1×).
+
+**Why.** `risk_validation` holds one row per year, method and cut-off (the top 100 and the top 1,000). A table visual
+with implicit sums added the two rows together: 100 + 1,000 = 1,100, hits summed, lifts summed.
+
+**What changed.** Implicit measures are switched off in the model, so every number goes through a named DAX measure,
+and the back-test page slices by one cut-off at a time. 2020 at the top 1,000 now reads 15.1×, as the README says.
+
+## 8. A peer median that compared a prescriber with themselves (2026-12-21)
+
+**What happened.** On the drill-through profile, every "times the peer median" came out as exactly 1.0×.
+
+**Why.** Drilling through from a table row passes every value in that row as a filter, not only the prescriber key:
+the drug cost, the opioid share and the reasons travelled with it. The measure removed the filter on the prescriber
+ID, but the other filters still described one prescriber, so the "peer group" was that prescriber alone.
+
+**What changed.** `Peer median` now clears every filter on `Risk` and re-applies only specialty, state and year (the
+year comes from the `Year` dimension, which the clear leaves alone). The measure's description says why.
