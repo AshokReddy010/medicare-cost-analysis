@@ -3,9 +3,9 @@
   "name": "d78796a821660613006a",
   "position": {
     "x": 800,
-    "y": 536,
+    "y": 426,
     "z": 6000,
-    "height": 160,
+    "height": 270,
     "width": 456,
     "tabOrder": 6000
   },
@@ -16,6 +16,18 @@
         {
           "properties": {
             "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Reading it",
+                    "textStyle": {
+                      "fontSize": "11.5pt",
+                      "color": "#1A1D23",
+                      "fontWeight": "bold"
+                    }
+                  }
+                ]
+              },
               {
                 "textRuns": [
                   {

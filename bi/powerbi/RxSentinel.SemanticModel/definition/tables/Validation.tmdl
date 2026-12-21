@@ -10,7 +10,7 @@ table Validation
 		summarizeBy: none
 		sourceColumn: data_year
 
-	/// Scoring method: combined, isolation_forest or peer_z.
+	/// Scoring method: Combined, Isolation forest or Peer z-score.
 	column score
 		dataType: string
 		lineageTag: 8e72f68c-9797-5d5e-972e-1f4039af6f58
@@ -81,6 +81,7 @@ table Validation
 				Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
 				Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
 				Kept = Table.SelectColumns(Combined, {"data_year", "score", "k", "prescribers", "positives", "base_rate", "hits", "precision_at_k", "lift"}),
-				Result = Table.TransformColumnTypes(Kept, {{"data_year", Int64.Type}, {"score", type text}, {"k", Int64.Type}, {"prescribers", Int64.Type}, {"positives", Int64.Type}, {"base_rate", type number}, {"hits", Int64.Type}, {"precision_at_k", type number}, {"lift", type number}})
+				Typed = Table.TransformColumnTypes(Kept, {{"data_year", Int64.Type}, {"score", type text}, {"k", Int64.Type}, {"prescribers", Int64.Type}, {"positives", Int64.Type}, {"base_rate", type number}, {"hits", Int64.Type}, {"precision_at_k", type number}, {"lift", type number}}),
+				Result = Table.TransformColumns(Typed, {{"score", each if _ = "combined" then "Combined" else if _ = "isolation_forest" then "Isolation forest" else if _ = "peer_z" then "Peer z-score" else _, type text}})
 			in
 				Result

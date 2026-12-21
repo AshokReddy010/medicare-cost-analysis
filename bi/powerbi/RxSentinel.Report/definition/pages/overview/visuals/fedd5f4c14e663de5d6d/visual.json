@@ -2,16 +2,36 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "fedd5f4c14e663de5d6d",
   "position": {
-    "x": 640,
+    "x": 600,
     "y": 14,
     "z": 100000,
     "height": 38,
-    "width": 620,
+    "width": 664,
     "tabOrder": 1000
   },
   "visual": {
     "visualType": "pageNavigator",
     "objects": {
+      "pages": [
+        {
+          "properties": {
+            "showHiddenPages": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showTooltipPages": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
       "text": [
         {
           "properties": {
