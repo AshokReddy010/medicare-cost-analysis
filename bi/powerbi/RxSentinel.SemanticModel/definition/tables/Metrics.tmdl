@@ -22,6 +22,7 @@ table Metrics
 		displayFolder: Volume
 		lineageTag: 860132d1-1a2e-56d2-b8c4-4c15b47951b7
 
+	/// Change in flagged prescribers from the previous year.
 	measure 'Flagged prescribers YoY %' = DIVIDE ( [Flagged prescribers] - [Flagged prescribers PY], [Flagged prescribers PY] )
 		formatString: +0.0%;-0.0%;0.0%
 		displayFolder: Volume
@@ -57,6 +58,14 @@ table Metrics
 		displayFolder: Rates
 		lineageTag: 86efa308-3681-5cff-bb4b-5e6b8dc15de3
 
+	/// Flag rate vs national, left blank where fewer than 1,000 prescribers are scored, so small groups cannot top a
+	/// ranking by chance.
+	measure 'Flag rate vs national, 1,000+' = IF ( [Prescribers scored] >= 1000, [Flag rate vs national] )
+		formatString: 0.00"×"
+		displayFolder: Rates
+		lineageTag: 3aafccd8-9714-5092-8bf5-6c6dc6d50b4d
+
+	/// Card subtitle: how many prescribers the rate is out of.
 	measure 'Flag rate note' = "of " & FORMAT ( [Prescribers scored], "#,0" ) & " prescribers scored"
 		displayFolder: Labels
 		lineageTag: 6b5a0c72-bce7-56c8-b00d-ff323b9ce21e
@@ -79,6 +88,7 @@ table Metrics
 		displayFolder: Spending
 		lineageTag: dad0a7f4-71ee-520b-bb72-4c09562582e4
 
+	/// Card subtitle: the share of all Part D drug cost.
 	measure 'Flagged cost note' = FORMAT ( [Flagged cost share], "0.0%" ) & " of $" & FORMAT ( [Drug cost] / 1e9, "#,0" ) & "B in Part D"
 		displayFolder: Labels
 		lineageTag: 185adeeb-4d3a-53ed-b4e0-c2a9cfaad843
@@ -97,6 +107,7 @@ table Metrics
 
 		formatStringDefinition = SWITCH ( SELECTEDVALUE ( 'Specialty metric'[Order], 1 ), 1, "0.00×", 2, "0.00%", 3, "$#,0", "0.00" )
 
+	/// Median drug cost per Medicare patient across the prescribers in context.
 	measure 'Median cost per patient' = MEDIAN ( Risk[cost_per_beneficiary] )
 		formatString: \$#,0
 		displayFolder: Spending
@@ -136,6 +147,7 @@ table Metrics
 		displayFolder: Back-test
 		lineageTag: fcec90fd-4072-53e1-b018-eff4768a9420
 
+	/// Share of the top k later excluded by OIG.
 	measure 'Back-test precision' = AVERAGE ( Validation[precision_at_k] )
 		formatString: 0.0%
 		displayFolder: Back-test
@@ -154,13 +166,14 @@ table Metrics
 		lineageTag: 65cb26d5-4f16-518e-8bcb-09dffdd946e9
 
 	/// Headline lift: the combined score's top 1,000 in the selected year.
-	measure 'Back-test lift, top 1,000' = CALCULATE ( [Back-test lift], Validation[score] = "combined", Validation[k] = 1000 )
+	measure 'Back-test lift, top 1,000' = CALCULATE ( [Back-test lift], Validation[score] = "Combined", Validation[k] = 1000 )
 		formatString: 0.0"×"
 		displayFolder: Back-test
 		lineageTag: 08bce0f9-a7f0-5127-9596-833791374ac0
 
+	/// Card subtitle: hits behind the headline lift.
 	measure 'Back-test note' =
-			VAR h = CALCULATE ( [Back-test hits], Validation[score] = "combined", Validation[k] = 1000 )
+			VAR h = CALCULATE ( [Back-test hits], Validation[score] = "Combined", Validation[k] = 1000 )
 			RETURN FORMAT ( h, "#,0" ) & " of the top 1,000 later excluded"
 		displayFolder: Labels
 		lineageTag: a20124e8-7db3-5852-a72d-649d3f2ddf68
@@ -180,16 +193,19 @@ table Metrics
 		displayFolder: Payments study
 		lineageTag: 4275fc62-f509-5419-9298-ae3979ae5008
 
+	/// Lower end of the 95% bootstrap interval.
 	measure 'Effect lower 95%' = AVERAGE ( Causal[lo] )
 		formatString: +0.000%;-0.000%;0.000%
 		displayFolder: Payments study
 		lineageTag: ce74159f-c89c-5461-814a-fd59cb173d00
 
+	/// Upper end of the 95% bootstrap interval.
 	measure 'Effect upper 95%' = AVERAGE ( Causal[hi] )
 		formatString: +0.000%;-0.000%;0.000%
 		displayFolder: Payments study
 		lineageTag: 13586c4b-bb7c-579a-8a26-6c10e7ae5cf9
 
+	/// Paid prescribers contributing to the estimate at that event time.
 	measure 'Paid prescribers' = SUM ( Causal[n_treated] )
 		formatString: #,0
 		displayFolder: Payments study
@@ -238,20 +254,24 @@ table Metrics
 
 		formatStringDefinition = SWITCH ( SELECTEDVALUE ( 'Profile metric'[Order] ), 1, "$#,0", 2, "0.0%", 3, "0.0%", 4, "0.0%", 5, "0.0", 6, "$#,0", "0.0" )
 
+	/// The prescriber's value divided by the peer median; blank when the median is zero.
 	measure 'Times peer median' = DIVIDE ( [Prescriber value], [Peer median] )
 		formatString: 0.0"×"
 		displayFolder: Profile
 		lineageTag: 8a55836f-f55e-5849-84a1-4b2d4b3333ab
 
+	/// Profile page heading.
 	measure 'Profile title' = "Prescriber " & SELECTEDVALUE ( Risk[prescriber_id], "(several)" ) & "  ·  " & SELECTEDVALUE ( Risk[specialty] ) & ", " & SELECTEDVALUE ( Risk[state] )
 		displayFolder: Labels
 		lineageTag: 74e19c85-ef9d-57fb-9d90-d1653a5e97fb
 
+	/// The drilled-through prescriber's risk score.
 	measure 'Risk score' = MAX ( Risk[risk_score] )
 		formatString: 0.0
 		displayFolder: Profile
 		lineageTag: 8c8a3bc1-48cb-5024-91b5-9359e31c73a1
 
+	/// The drilled-through prescriber's reasons, or a prompt when several are in context.
 	measure 'Reasons text' = SELECTEDVALUE ( Risk[reasons], "Select one prescriber-year" )
 		displayFolder: Profile
 		lineageTag: c586843e-6d98-5920-8a61-be31126ff684

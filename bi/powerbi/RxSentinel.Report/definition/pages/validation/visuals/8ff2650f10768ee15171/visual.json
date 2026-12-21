@@ -5,7 +5,7 @@
     "x": 800,
     "y": 160,
     "z": 5000,
-    "height": 360,
+    "height": 250,
     "width": 456,
     "tabOrder": 5000
   },
@@ -249,7 +249,7 @@
                     [
                       {
                         "Literal": {
-                          "Value": "'combined'"
+                          "Value": "'Combined'"
                         }
                       }
                     ]
