@@ -6,3 +6,6 @@ role 'State analyst'
 	tablePermission Risk = Risk[state] IN CALCULATETABLE ( VALUES ( AnalystStates[state] ), AnalystStates[email] = USERPRINCIPALNAME () )
 
 	tablePermission AnalystStates = AnalystStates[email] = USERPRINCIPALNAME ()
+
+	annotation PBI_Id = 095aa13684eb49f7a22a559fccb3f041
+

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.2.0/schema.json",
+  "name": "tipSpecialty",
+  "displayName": "Specialty tooltip",
+  "displayOption": "FitToPage",
+  "height": 240,
+  "width": 320,
+  "visibility": "HiddenInViewMode",
+  "type": "Tooltip",
+  "pageBinding": {
+    "name": "tipSpecialtyBinding",
+    "type": "Tooltip",
+    "referenceScope": "Default"
+  }
+}

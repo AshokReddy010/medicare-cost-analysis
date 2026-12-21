@@ -1,0 +1,22 @@
+/// The reasons a prescriber can be flagged for. Disconnected: the measure 'Flagged citing reason' reads the
+/// selection.
+table 'Flag reason'
+	lineageTag: ec071a1e-eb9d-5a3e-8258-a0631840c486
+
+	column Reason
+		dataType: string
+		lineageTag: f1e57a60-b323-5472-984e-a1c357ecba2b
+		summarizeBy: none
+		sourceColumn: [Reason]
+		sortByColumn: Order
+
+	column Order
+		dataType: int64
+		isHidden
+		lineageTag: 1581c9f0-6cfb-55c2-8bd8-0c9200a6033d
+		summarizeBy: none
+		sourceColumn: [Order]
+
+	partition 'Flag reason' = calculated
+		mode: import
+		source = DATATABLE ( "Reason", STRING, "Order", INTEGER, { { "Long-acting opioid share", 1 }, { "Opioid share of claims", 2 }, { "Industry payments received", 3 }, { "Drug cost per patient", 4 }, { "Brand-name share", 5 }, { "Days supplied per claim", 6 } } )

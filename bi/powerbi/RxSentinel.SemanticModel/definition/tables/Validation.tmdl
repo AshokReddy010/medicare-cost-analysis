@@ -1,65 +1,86 @@
-/// Precision and lift against later OIG exclusions.
+/// Back-test of each scoring method against later OIG exclusions, at the top 100 and top 1,000 scores.
 table Validation
+	lineageTag: 03190ad8-757b-5b13-b301-33d741c03f27
 
 	column data_year
 		dataType: int64
 		formatString: 0
+		isHidden
+		lineageTag: 7ae7f8a0-3d1d-5ec7-89a7-70a246b21dc3
 		summarizeBy: none
 		sourceColumn: data_year
 
+	/// Scoring method: combined, isolation_forest or peer_z.
 	column score
 		dataType: string
+		lineageTag: 8e72f68c-9797-5d5e-972e-1f4039af6f58
 		summarizeBy: none
 		sourceColumn: score
 
+	/// How many of the highest scores were checked.
 	column k
 		dataType: int64
-		formatString: #,0
-		summarizeBy: sum
+		formatString: "Top "#,0
+		lineageTag: 628c4ee6-9811-5839-a4b9-95e76673cf3f
+		summarizeBy: none
 		sourceColumn: k
 
 	column prescribers
 		dataType: int64
 		formatString: #,0
-		summarizeBy: sum
+		isHidden
+		lineageTag: cce0555f-d532-5d8a-bbac-8bf4847a34c6
+		summarizeBy: none
 		sourceColumn: prescribers
 
 	column positives
 		dataType: int64
 		formatString: #,0
-		summarizeBy: sum
+		isHidden
+		lineageTag: 878773c9-8713-5e1b-a0b0-4034e4e67ab5
+		summarizeBy: none
 		sourceColumn: positives
 
 	column base_rate
 		dataType: double
-		summarizeBy: sum
+		formatString: 0.000%
+		isHidden
+		lineageTag: 40db4b9c-c5d6-5946-8070-656edeb99578
+		summarizeBy: none
 		sourceColumn: base_rate
 
 	column hits
 		dataType: int64
 		formatString: #,0
-		summarizeBy: sum
+		isHidden
+		lineageTag: b6768d73-6b68-54b7-a5a1-b59c914e5164
+		summarizeBy: none
 		sourceColumn: hits
 
 	column precision_at_k
 		dataType: double
-		summarizeBy: sum
+		formatString: 0.0%
+		isHidden
+		lineageTag: 9f5e85f9-cb7a-53d1-9c23-fc60605a46d4
+		summarizeBy: none
 		sourceColumn: precision_at_k
 
 	column lift
 		dataType: double
-		summarizeBy: sum
+		formatString: 0.0"×"
+		isHidden
+		lineageTag: 8a1b2270-17ec-528f-be71-aa10d250c8a4
+		summarizeBy: none
 		sourceColumn: lift
-
 
 	partition Validation = m
 		mode: import
 		source =
-				let
+			let
 				Files = Folder.Files(DataFolder & "\risk_validation"),
 				Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
 				Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
 				Kept = Table.SelectColumns(Combined, {"data_year", "score", "k", "prescribers", "positives", "base_rate", "hits", "precision_at_k", "lift"}),
-				Typed = Table.TransformColumnTypes(Kept, {{"data_year", Int64.Type}, {"score", type text}, {"k", Int64.Type}, {"prescribers", Int64.Type}, {"positives", Int64.Type}, {"base_rate", type number}, {"hits", Int64.Type}, {"precision_at_k", type number}, {"lift", type number}})
+				Result = Table.TransformColumnTypes(Kept, {{"data_year", Int64.Type}, {"score", type text}, {"k", Int64.Type}, {"prescribers", Int64.Type}, {"positives", Int64.Type}, {"base_rate", type number}, {"hits", Int64.Type}, {"precision_at_k", type number}, {"lift", type number}})
 			in
-				Typed
+				Result

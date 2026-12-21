@@ -1,46 +1,63 @@
-/// Event-study estimates: change in the paid brand's share of claims by years since first payment.
+/// Event-study estimates (Callaway and Sant'Anna): change in the paid brand's share of the prescriber's claims,
+/// by years since the first payment.
 table Causal
+	lineageTag: e8b0d650-7cf2-5179-99a6-afc70b303f72
 
+	/// Brand whose maker paid the prescriber.
 	column brand
 		dataType: string
+		lineageTag: 72ab2393-af27-5463-8c3c-b6675c27352c
 		summarizeBy: none
 		sourceColumn: brand
 
+	/// Years since the first payment (0 is the payment year; -1 is the reference year).
 	column e
 		dataType: int64
-		formatString: #,0
-		summarizeBy: sum
+		formatString: +0;-0;0
+		lineageTag: 8a2c65b6-7837-54b2-ad6d-5e635620347f
+		summarizeBy: none
 		sourceColumn: e
 
 	column att
 		dataType: double
-		summarizeBy: sum
+		formatString: 0.000%
+		isHidden
+		lineageTag: a6edc361-42b7-5b0f-8f43-99772eed48cb
+		summarizeBy: none
 		sourceColumn: att
 
 	column lo
 		dataType: double
-		summarizeBy: sum
+		formatString: 0.000%
+		isHidden
+		lineageTag: 18e1e0e5-34a3-5777-a4be-69097ef34418
+		summarizeBy: none
 		sourceColumn: lo
 
 	column hi
 		dataType: double
-		summarizeBy: sum
+		formatString: 0.000%
+		isHidden
+		lineageTag: e13c258f-6e9c-5012-a87d-23503946fe72
+		summarizeBy: none
 		sourceColumn: hi
 
 	column n_treated
 		dataType: double
-		summarizeBy: sum
+		formatString: #,0
+		isHidden
+		lineageTag: d126c4a1-9e99-536c-9a69-be2bbce49425
+		summarizeBy: none
 		sourceColumn: n_treated
-
 
 	partition Causal = m
 		mode: import
 		source =
-				let
+			let
 				Files = Folder.Files(DataFolder & "\causal_event_study"),
 				Parquet = Table.SelectRows(Files, each [Extension] = ".parquet"),
 				Combined = Table.Combine(List.Transform(Parquet[Content], each Parquet.Document(_))),
 				Kept = Table.SelectColumns(Combined, {"brand", "e", "att", "lo", "hi", "n_treated"}),
-				Typed = Table.TransformColumnTypes(Kept, {{"brand", type text}, {"e", Int64.Type}, {"att", type number}, {"lo", type number}, {"hi", type number}, {"n_treated", type number}})
+				Result = Table.TransformColumnTypes(Kept, {{"brand", type text}, {"e", Int64.Type}, {"att", type number}, {"lo", type number}, {"hi", type number}, {"n_treated", type number}})
 			in
-				Typed
+				Result

@@ -1,13 +1,16 @@
 /// Which analyst (by sign-in email) may see which states: drives the dynamic row-level security role.
 table AnalystStates
+	lineageTag: b2fab0a3-4187-411d-a32e-1043b930632e
 
 	column email
 		dataType: string
+		lineageTag: aeae8063-c171-413a-a124-5c98a859a868
 		summarizeBy: none
 		sourceColumn: email
 
 	column state
 		dataType: string
+		lineageTag: 66b17452-2f79-483f-ac42-fb7b4f5dfb51
 		summarizeBy: none
 		sourceColumn: state
 
@@ -19,3 +22,4 @@ table AnalystStates
 					{"analyst.tx@example.org", "OK"},
 					{"analyst.ca@example.org", "CA"}
 				})
+

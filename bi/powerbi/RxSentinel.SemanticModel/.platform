@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "RxSentinel"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "e345e6d6-2e46-43c8-98de-f79549604d66"
+  }
+}
