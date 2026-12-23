@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
@@ -71,7 +71,7 @@ def load_source(spark: SparkSession, env: Env, source: str) -> int:
         n = df.count()
         if n != m["rows"]:
             raise RuntimeError(f"{source} {m['year']}: manifest says {m['rows']} rows, file has {n}")
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        now = datetime.now(UTC).replace(tzinfo=None)
         (
             df.withColumn("_bronze_loaded_at", F.lit(now).cast("timestamp"))
             .write.format("delta")

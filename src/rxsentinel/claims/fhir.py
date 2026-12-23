@@ -18,7 +18,7 @@ import argparse
 import json
 from collections import Counter
 from collections.abc import Iterator
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -195,7 +195,7 @@ def _rows(con: duckdb.DuckDBPyConnection, sql: str, params: list[Any]) -> Iterat
 def export(db: Path, landing: Path, out: Path, members: int, year_from: int, year_to: int) -> dict[str, int]:
     con = duckdb.connect(str(db), read_only=True)
     con.execute("set enable_progress_bar = false")
-    updated = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    updated = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     ids = [
         r[0]
         for r in con.execute(

@@ -27,6 +27,7 @@ jobs:
       - name: API runtime packages (a clean install of what the image runs)
         run: |
           python -m venv /tmp/audit
+          /tmp/audit/bin/pip install -q --upgrade pip
           /tmp/audit/bin/pip install -q ".[api]" pip-audit
           /tmp/audit/bin/pip-audit --skip-editable --progress-spinner off
       - uses: actions/setup-node@v4

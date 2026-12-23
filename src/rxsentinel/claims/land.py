@@ -17,7 +17,7 @@ import logging
 import re
 import zipfile
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -137,7 +137,7 @@ def land(raw_dir: Path, out_dir: Path) -> list[Landed]:
         log.info("landed %s: %s rows", kind, f"{rows:,}")
 
     manifest = {
-        "landed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "landed_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "files": [asdict(x) for x in landed],
     }
     (out_dir / "_manifest.json").write_text(json.dumps(manifest, indent=2))
