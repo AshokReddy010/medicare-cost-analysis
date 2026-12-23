@@ -6,7 +6,7 @@ RUN npm ci --no-audit --no-fund
 COPY app/web/ ./
 RUN npm run build
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     RX_SERVING_DB=/app/data/serving.duckdb RX_WEB_DIST=/app/web
 WORKDIR /app
