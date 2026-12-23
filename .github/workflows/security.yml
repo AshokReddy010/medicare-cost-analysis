@@ -30,7 +30,7 @@ jobs:
           /tmp/audit/bin/pip install -q --upgrade pip
           /tmp/audit/bin/pip install -q ".[api]" pip-audit
           /tmp/audit/bin/pip-audit --skip-editable --progress-spinner off
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Web app production packages
