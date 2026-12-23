@@ -19,17 +19,19 @@ trap 'rm -rf "$tmp"' EXIT
 cp "$file" "$tmp/$staged"
 gh release upload "$tag" "$tmp/$staged" --clobber
 
-asset_id() {
-  gh api "repos/{owner}/{repo}/releases/tags/$tag" --jq ".assets[] | select(.name == \"$1\") | .id"
+# The asset's API URL. Listing releases also finds drafts, which the releases/tags endpoint does not.
+asset_url() {
+  gh api "repos/{owner}/{repo}/releases?per_page=100" \
+    --jq ".[] | select(.tag_name == \"$tag\") | .assets[] | select(.name == \"$1\") | .url"
 }
-new=$(asset_id "$staged")
-old=$(asset_id "$name")
+new=$(asset_url "$staged")
+old=$(asset_url "$name")
 if [ -z "$new" ]; then
   echo "the staged upload $staged is missing from $tag" >&2
   exit 1
 fi
 if [ -n "$old" ]; then
-  gh api -X DELETE "repos/{owner}/{repo}/releases/assets/$old" >/dev/null
+  gh api -X DELETE "$old" >/dev/null
 fi
-gh api -X PATCH "repos/{owner}/{repo}/releases/assets/$new" -f name="$name" >/dev/null
+gh api -X PATCH "$new" -f name="$name" >/dev/null
 echo "replaced $name on $tag ($(wc -c <"$file") bytes)"
