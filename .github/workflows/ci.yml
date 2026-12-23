@@ -13,7 +13,7 @@ jobs:
       matrix:
         python: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
@@ -32,7 +32,7 @@ jobs:
     # Bronze/silver, Great Expectations and the Oracle-migration SCD2 path on local Spark + Delta.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -53,7 +53,7 @@ jobs:
     # serving the synthetic dev database (desktop and phone).
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -81,7 +81,7 @@ jobs:
     # DAG integrity on the pinned Airflow version, installed with the official constraints file.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -97,7 +97,7 @@ jobs:
     # The production image builds and serves the published data: health, one API call and the front end.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker build -t rxsentinel .
       - run: |
           docker run -d -p 8000:8000 --name rx rxsentinel

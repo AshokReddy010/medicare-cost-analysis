@@ -18,7 +18,7 @@ jobs:
       MEDICARE_RAW: ${{ github.workspace }}/data/raw
       MEDICARE_DB: ${{ github.workspace }}/build/medicare.duckdb
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
