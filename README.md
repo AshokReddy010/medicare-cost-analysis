@@ -147,7 +147,7 @@ The real pipeline needs a Databricks workspace and an Oracle database; see the [
 The first part of this repository, still maintained: what US hospitals bill Medicare for the same inpatient stay versus
 what they are paid, 2013 onward, modelled with dbt and DuckDB.
 
-**▶ [Interactive dashboard](https://ashokreddy010.github.io/medicare-cost-analysis/)** &nbsp; [dbt docs and lineage](https://ashokreddy010.github.io/medicare-cost-analysis/dbt-docs.html)
+**▶ [Interactive dashboard](https://ashokreddy010.github.io/medicare-cost-analysis/hospitals/)** &nbsp; [dbt docs and lineage](https://ashokreddy010.github.io/medicare-cost-analysis/dbt-docs.html)
 
 What do US hospitals bill Medicare for the same inpatient stay, and what are they actually paid? This project models every public release of CMS's *Medicare Inpatient Hospitals – by Provider and Service* (one row per hospital per diagnosis-related group per year, 2013 onward) into a tested dbt warehouse in DuckDB, and publishes an explorer of the results.
 
