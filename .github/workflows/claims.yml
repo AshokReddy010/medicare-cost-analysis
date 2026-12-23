@@ -67,7 +67,7 @@ jobs:
         run: |
           python -m rxsentinel.claims.fhir --db "$RX_CLAIMS_DB" --landing "$RX_CLAIMS_LANDING" \
             --out data/claims/fhir --members 250
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
