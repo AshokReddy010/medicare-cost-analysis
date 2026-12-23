@@ -23,7 +23,9 @@ serves the result as a pseudonymous review desk.
 _Generated from the serving database by `rxsentinel.findings`._
 <!-- RX-FINDINGS:END -->
 
-![The review desk: flagged prescribers for 2024 with the reasons and their position against peers](docs/images/rx-desk.png)
+![A 25-second walkthrough on the real 2024 data: the review desk, filtered to Texas, one prescriber's evidence against 5,253 peers in the same specialty and state, and the industry payments study](docs/images/rx-walkthrough.gif)
+
+> The live desk runs on a free tier: after 15 minutes without visitors the first page takes about a minute to wake.
 
 ## Dashboards
 
