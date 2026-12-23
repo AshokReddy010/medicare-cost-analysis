@@ -24,7 +24,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install ".[warehouse]"
       - name: Cache downloaded releases
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: data/raw
           key: cms-inpatient-${{ hashFiles('src/medicare/fetch.py') }}-${{ github.run_id }}
