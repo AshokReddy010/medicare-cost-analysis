@@ -25,3 +25,6 @@ from d
 left join {{ ref('stg_specialty_drug_share') }} s
   on s.specialty = d.specialty and s.data_year = d.data_year
  and s.brand_name = d.brand_name and s.generic_name = d.generic_name
+
+-- Sorted by prescriber so one prescriber's drug list is read from a few row groups, not the whole table.
+order by d.prescriber_id, d.data_year, d.claims desc
