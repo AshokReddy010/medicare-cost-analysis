@@ -1,4 +1,5 @@
 # Weekly update pull requests; each one runs the full CI and security checks before it can merge.
+# Ignored below, each for a stated reason, until it is migrated on purpose with a real pipeline run.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -7,15 +8,46 @@ updates:
     open-pull-requests-limit: 5
     groups:
       python: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      # Spark and Delta must match the Databricks serverless runtime the pipeline runs on; 4.x failed the Spark tests.
+      - dependency-name: pyspark
+        versions: [">=4"]
+      - dependency-name: delta-spark
+        versions: [">=4"]
+      # Used only in cloud runs (Databricks jobs, Great Expectations on Spark, the Oracle extract), which unit CI does
+      # not exercise; upgraded together with a real pipeline run.
+      - dependency-name: databricks-sdk
+      - dependency-name: great-expectations
+      - dependency-name: oracledb
   - package-ecosystem: npm
     directory: /app/web
     schedule: { interval: weekly, day: monday }
     open-pull-requests-limit: 5
     groups:
       web: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      # Each failed the web build in December 2026 and needs code changes first.
+      - dependency-name: react
+        versions: [">=19"]
+      - dependency-name: react-dom
+        versions: [">=19"]
+      - dependency-name: "@types/react"
+        versions: [">=19"]
+      - dependency-name: "@types/react-dom"
+        versions: [">=19"]
+      - dependency-name: vite
+        versions: [">=6"]
+      - dependency-name: typescript
+        versions: [">=7"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: monthly }
+    ignore:
+      # The API is tested on Python 3.11 to 3.13; the image stays on 3.12 until the test matrix covers a newer one.
+      - dependency-name: python
+        versions: [">=3.13"]

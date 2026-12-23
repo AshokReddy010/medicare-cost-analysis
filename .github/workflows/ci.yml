@@ -13,8 +13,8 @@ jobs:
       matrix:
         python: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -32,17 +32,17 @@ jobs:
     # Bronze/silver, Great Expectations and the Oracle-migration SCD2 path on local Spark + Delta.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
       - run: python -m pip install -e ".[dev,pipeline]"
-      - uses: actions/cache@v4  # Delta Lake jars from Maven Central (a cold download occasionally times out)
+      - uses: actions/cache@v6  # Delta Lake jars from Maven Central (a cold download occasionally times out)
         with:
           path: ~/.ivy2
           key: ivy-delta-3.2.1
@@ -53,12 +53,12 @@ jobs:
     # serving the synthetic dev database (desktop and phone).
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -81,8 +81,8 @@ jobs:
     # DAG integrity on the pinned Airflow version, installed with the official constraints file.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: |
@@ -97,7 +97,7 @@ jobs:
     # The production image builds and serves the published data: health, one API call and the front end.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker build -t rxsentinel .
       - run: |
           docker run -d -p 8000:8000 --name rx rxsentinel
