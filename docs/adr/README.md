@@ -17,3 +17,4 @@ New decisions get the next number; a reversed decision is marked *Superseded* ra
 | [010](010-log-scale-for-money.md) | Compare money on a log scale, with a fallback spread | Accepted |
 | [011](011-duckdb-for-the-claims-warehouse.md) | DuckDB, not Databricks, for the claims warehouse | Accepted |
 | [012](012-reconcile-with-the-cms-software.md) | Prove the risk scores by reconciling with CMS's own software | Accepted |
+| [013](013-a-sorted-lookup-table-for-one-prescriber.md) | A sorted lookup table to find one prescriber | Accepted |

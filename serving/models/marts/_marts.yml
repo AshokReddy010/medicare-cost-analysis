@@ -25,6 +25,14 @@ models:
         tests: [unique, not_null]
       - name: flagged_cost_share
         tests: [{between: {min_value: 0, max_value: 1}}]
+  - name: mart_prescriber_lookup
+    description: Prescriber-years sorted by pseudonym, for fast lookup and search by the API.
+    tests:
+      - unique_combination:
+          columns: [prescriber_id, data_year]
+    columns:
+      - name: prescriber_id
+        tests: [not_null]
   - name: mart_prescriber_drug
     columns:
       - name: prescriber_id

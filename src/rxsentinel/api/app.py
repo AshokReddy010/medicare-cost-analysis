@@ -80,6 +80,35 @@ def rows(sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
         return [{c: _clean(v) for c, v in zip(cols, r, strict=True)} for r in cur.fetchall()]
 
 
+def _has_lookup() -> bool:
+    """Whether the serving build has mart_prescriber_lookup (builds before 2.1 do not)."""
+    with db() as con:
+        if not hasattr(_local, "has_lookup"):
+            n = con.execute(
+                "select count(*) from duckdb_tables() where table_name = 'mart_prescriber_lookup'"
+            ).fetchall()[0][0]
+            _local.has_lookup = n > 0
+    return bool(_local.has_lookup)
+
+
+def _history(prescriber_id: str) -> list[dict[str, Any]]:
+    """A prescriber's rows in every year, read by peer group so the sorted table is not scanned end to end."""
+    if not _has_lookup():
+        return rows("select * from mart_prescriber_year where prescriber_id = ? order by data_year", [prescriber_id])
+    groups = rows(
+        "select data_year, specialty, state from mart_prescriber_lookup where prescriber_id = ? order by data_year",
+        [prescriber_id],
+    )
+    out: list[dict[str, Any]] = []
+    for g in groups:
+        out += rows(
+            "select * from mart_prescriber_year where data_year = ? and specialty is not distinct from ? "
+            "and state is not distinct from ? and prescriber_id = ?",
+            [g["data_year"], g["specialty"], g["state"], prescriber_id],
+        )
+    return out
+
+
 def _clean(v: Any) -> Any:
     if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
         return None
@@ -196,9 +225,10 @@ def search(q: str = Query(..., min_length=3, max_length=13)) -> list[dict[str, A
     term = q.strip().upper()
     if not term.startswith("RX-"):
         term = "RX-" + term
+    table = "mart_prescriber_lookup" if _has_lookup() else "mart_prescriber_year"
     return rows(
         "select prescriber_id, max(data_year) as latest_year, any_value(specialty) as specialty, "
-        "any_value(state) as state, max(risk_score) as max_risk_score from mart_prescriber_year "
+        f"any_value(state) as state, max(risk_score) as max_risk_score from {table} "
         "where prescriber_id like ? group by 1 order by max_risk_score desc limit 10",
         [term + "%"],
     )
@@ -206,7 +236,7 @@ def search(q: str = Query(..., min_length=3, max_length=13)) -> list[dict[str, A
 
 @app.get("/api/prescribers/{prescriber_id}")
 def prescriber(prescriber_id: str, year: int | None = None) -> dict[str, Any]:
-    hist = rows("select * from mart_prescriber_year where prescriber_id = ? order by data_year", [prescriber_id])
+    hist = _history(prescriber_id)
     if not hist:
         raise HTTPException(404, "prescriber not found")
     years = [h["data_year"] for h in hist]
@@ -248,14 +278,10 @@ def prescriber(prescriber_id: str, year: int | None = None) -> dict[str, Any]:
 def distribution(prescriber_id: str, feature: str, year: int | None = None, bins: int = Query(40, ge=10, le=80)):
     if feature not in FEATURES:
         raise HTTPException(422, f"unknown feature; choose from {list(FEATURES)}")
-    me = rows(
-        "select data_year, specialty, state, " + feature + " as v from mart_prescriber_year "
-        "where prescriber_id = ? and (? is null or data_year = ?) order by data_year desc limit 1",
-        [prescriber_id, year, year],
-    )
+    me = [h for h in _history(prescriber_id) if year is None or h["data_year"] == year]
     if not me:
         raise HTTPException(404, "prescriber not found")
-    m = me[0]
+    m = {**me[-1], "v": me[-1][feature]}
     stats = rows(
         f"select quantile_cont({feature}, 0.005) as lo, quantile_cont({feature}, 0.995) as hi, count(*) as n "
         f"from mart_prescriber_year where data_year = ? and specialty = ? and state = ?",

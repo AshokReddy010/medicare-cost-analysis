@@ -74,6 +74,8 @@ jobs:
         run: |
           RX_SERVING_DB=data/serving_dev.duckdb RX_WEB_DIST=app/web/dist nohup uvicorn rxsentinel.api.app:app --port 8010 &
           for i in $(seq 1 30); do curl -fs localhost:8010/api/health && break; sleep 1; done
+      - name: Load test (no errors, p95 within budget)
+        run: python scripts/load_test.py --base http://127.0.0.1:8010 --requests 1000 --concurrency 10 --max-p95-ms 1500
       - working-directory: app/web
         run: npx playwright test
 

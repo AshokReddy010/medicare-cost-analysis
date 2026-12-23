@@ -91,6 +91,7 @@ _Generated from the serving database by `rxsentinel.findings`._
 | Causal estimator | recovers an injected effect, flat pre-trends, intervals cover zero when there is no effect |
 | Legacy | the Spark checksum equals Oracle's semantics; seed ordering; extract against a fake cursor |
 | API | filters, sorting, paging, input validation, SQL-in-a-value, no identifiers in payloads |
+| Load ([`load_test.py`](scripts/load_test.py)) | a weighted mix of the reviewer's requests from 20 concurrent clients: no errors, p95 344 ms and 107 requests/s on one worker on the real data ([ADR 013](docs/adr/013-a-sorted-lookup-table-for-one-prescriber.md)); CI runs it on every change |
 | Web (Playwright, desktop and phone) | finding, filters in the URL, year switch, dossier, search, errors, study page, axe accessibility |
 | Airflow | DAG imports, shape, retries and timeouts |
 | Claims (dbt on hand-built RIF files) | every CMS-HCC rule matches CMS's software; adherence exclusions and PDC values; FHIR references resolve; checksum and header contracts stop the build |

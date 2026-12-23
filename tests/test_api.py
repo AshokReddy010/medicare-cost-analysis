@@ -131,3 +131,21 @@ def test_reason_text_matches_gold():
     from rxsentinel.spark.gold import FEATURES
 
     assert sorted(REASON_TEXT) == sorted(r for _, r in FEATURES.values())
+
+
+def test_prescriber_lookup_matches_the_full_table(client):
+    """The sorted lookup mart and the peer-group reads return exactly the rows a full scan would."""
+    import duckdb
+
+    con = duckdb.connect(os.environ["RX_SERVING_DB"], read_only=True)
+    pid, years = con.execute(
+        "select prescriber_id, count(*) from mart_prescriber_year group by 1 order by 2 desc, 1 limit 1"
+    ).fetchall()[0]
+    con.close()
+    p = client.get(f"/api/prescribers/{pid}").json()
+    assert len(p["history"]) == years
+    assert [h["data_year"] for h in p["history"]] == sorted(h["data_year"] for h in p["history"])
+    found = client.get(f"/api/search?q={pid[3:9]}").json()
+    assert pid in {r["prescriber_id"] for r in found}
+    d = client.get(f"/api/prescribers/{pid}/distribution?feature=brand_share").json()
+    assert d["year"] == p["year"] and sum(b["n"] for b in d["bins"]) <= d["peers"]
