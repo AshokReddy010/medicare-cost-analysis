@@ -15,7 +15,7 @@ import io
 import json
 import logging
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
@@ -219,7 +219,7 @@ def land(
         unlisted = contract.check_header(header)
         if unlisted:
             log.info("%s %s: %d column(s) not in the contract, kept as text", contract.name, year, len(unlisted))
-        landed_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        landed_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         rows, rejected, encoding = csv_to_parquet(
             csv_path,
             ppath,

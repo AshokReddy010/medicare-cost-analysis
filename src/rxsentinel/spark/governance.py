@@ -15,6 +15,7 @@ it on every run, so the live state never drifts from this file.
 from __future__ import annotations
 
 import logging
+from datetime import UTC
 
 from pyspark.sql import SparkSession
 
@@ -89,7 +90,7 @@ def run(spark: SparkSession, env: Env | None = None) -> None:  # pragma: no cove
     """Apply everything. Masks and row filters always apply. A GRANT to a group that Unity Catalog cannot see
     (workspace-local groups on Databricks Free Edition are not account principals) is recorded as skipped in
     rx_ops.governance_audit instead of failing the run; on a full account the same statements succeed."""
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     env = env or Env()
     try:
@@ -107,7 +108,7 @@ def run(spark: SparkSession, env: Env | None = None) -> None:  # pragma: no cove
                 log.warning("%s -> %s", stmt, status)
             else:
                 raise
-        audit.append((stmt, status, datetime.now(timezone.utc).replace(tzinfo=None)))
+        audit.append((stmt, status, datetime.now(UTC).replace(tzinfo=None)))
     spark.createDataFrame(audit, "statement string, status string, applied_at timestamp").write.format("delta").mode(
         "overwrite"
     ).saveAsTable(env.table(env.layout.ops, "governance_audit"))

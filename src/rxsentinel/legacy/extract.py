@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -141,7 +141,7 @@ def extract(con: Any, out_root: Path, previous_watermark: str | None) -> Extract
         rows=rows,
         reconciliation={"rows": n, "distinct_npi": distinct_npi, "active": active, "checksum": checksum},
         files=files,
-        extracted_at=_iso(datetime.now(timezone.utc).replace(tzinfo=None)),
+        extracted_at=_iso(datetime.now(UTC).replace(tzinfo=None)),
     )
     mpath = out_root / "_manifests" / SOURCE / f"{tag}.json"
     mpath.parent.mkdir(parents=True, exist_ok=True)

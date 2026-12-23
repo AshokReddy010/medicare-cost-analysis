@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
@@ -396,7 +396,7 @@ def apply_legacy_extracts(spark: SparkSession, env: Env) -> int:
                     m["watermark_to"],
                     json.dumps(m["rows"]),
                     json.dumps(result),
-                    datetime.now(timezone.utc).replace(tzinfo=None),
+                    datetime.now(UTC).replace(tzinfo=None),
                 )
             ],
             "watermark_from string, watermark_to string, rows string, reconciliation string, applied_at timestamp",
@@ -453,7 +453,7 @@ def _bronze_fingerprint(spark: SparkSession, env: Env) -> str:
 def run(spark: SparkSession, env: Env | None = None, run_id: str | None = None, force: bool = False) -> None:
     env = env or Env()
     env.ensure_schemas(spark)
-    run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_id = run_id or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     fp = _bronze_fingerprint(spark, env)
     state_t = env.table(env.layout.ops, "silver_state")
     if not force and fp and env.exists(spark, env.layout.ops, "silver_state"):
@@ -469,6 +469,6 @@ def run(spark: SparkSession, env: Env | None = None, run_id: str | None = None, 
     build_drug_class(spark, env, run_id)
     apply_legacy_extracts(spark, env)
     spark.createDataFrame(
-        [(fp, run_id, datetime.now(timezone.utc).replace(tzinfo=None))],
+        [(fp, run_id, datetime.now(UTC).replace(tzinfo=None))],
         "bronze_fingerprint string, run_id string, built_at timestamp",
     ).write.format("delta").mode("append").saveAsTable(state_t)

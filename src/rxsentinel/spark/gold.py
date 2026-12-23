@@ -14,7 +14,7 @@ base rate, which is tiny and partly unrelated to prescribing.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
 from pyspark.sql import DataFrame, SparkSession, Window
@@ -259,7 +259,7 @@ def validate(risk: DataFrame) -> DataFrame:
         rows,
         "data_year int, score string, k int, prescribers long, positives long, base_rate double, hits long, "
         "precision_at_k double, lift double",
-    ).withColumn("validated_at", F.lit(datetime.now(timezone.utc).replace(tzinfo=None)).cast("timestamp"))
+    ).withColumn("validated_at", F.lit(datetime.now(UTC).replace(tzinfo=None)).cast("timestamp"))
 
 
 def specialty_drug_share(drug: DataFrame) -> DataFrame:
@@ -285,7 +285,7 @@ def specialty_drug_share(drug: DataFrame) -> DataFrame:
 def run(spark: SparkSession, env: Env | None = None, run_id: str | None = None) -> None:
     env = env or Env()
     env.ensure_schemas(spark)
-    run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_id = run_id or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     s = env.layout.silver
 
     def t(name: str) -> DataFrame:

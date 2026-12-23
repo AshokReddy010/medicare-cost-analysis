@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -179,7 +179,7 @@ def export(db: Path, out: Path) -> dict[str, Any]:
         "rankable_hospitals": len(rankable),
     }
     meta = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "latest_year": latest,
         "years": [n["year"] for n in nat],
         "top_drgs": top,
