@@ -57,7 +57,9 @@ jobs:
           gh release view serving-data >/dev/null 2>&1 || gh release create serving-data --title "Serving data" \
             --notes "De-identified serving database for the RxSentinel app. Rebuilt automatically by the serve workflow." --prerelease
           (cd data && zip -qr public-export.zip public)  # the same de-identified tables, for Power BI / Tableau
-          gh release upload serving-data data/serving.duckdb data/public-export.zip --clobber
+          # Upload under a staged name, then swap: the download URL the Docker build uses is never missing.
+          scripts/swap_release_asset.sh serving-data data/serving.duckdb
+          scripts/swap_release_asset.sh serving-data data/public-export.zip
       - name: Redeploy the web app
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_RX }}

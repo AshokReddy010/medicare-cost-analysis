@@ -106,3 +106,29 @@ jobs:
           curl -fs localhost:8000/ | grep -q '<div id="root">'
           curl -fs localhost:8000/prescriber/anything | grep -q '<div id="root">'
           docker logs rx | tail -5
+
+  release-swap:
+    name: Release asset swap
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ci-swap-test-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Swap an asset twice on a draft release and check exactly the new one remains
+        run: |
+          gh release create "$TAG" --draft --title "CI swap test" --notes "Temporary; deleted by the same job."
+          echo first > /tmp/asset.txt && scripts/swap_release_asset.sh "$TAG" /tmp/asset.txt
+          echo second > /tmp/asset.txt && scripts/swap_release_asset.sh "$TAG" /tmp/asset.txt
+          names=$(gh release view "$TAG" --json assets --jq '[.assets[].name] | join(",")')
+          test "$names" = "asset.txt" || { echo "unexpected assets: $names"; exit 1; }
+          gh release download "$TAG" -p asset.txt -O /tmp/got.txt
+          test "$(cat /tmp/got.txt)" = "second"
+          echo "swap works: one asset, newest content"
+      - name: Delete the draft release
+        if: always()
+        run: gh release delete "$TAG" --yes --cleanup-tag || true
