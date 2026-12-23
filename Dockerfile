@@ -1,5 +1,5 @@
 # RxSentinel web app: React front end + FastAPI, serving the de-identified DuckDB built by .github/workflows/serve.yml.
-FROM node:22-slim AS web
+FROM node:26-slim AS web
 WORKDIR /web
 COPY app/web/package.json app/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund

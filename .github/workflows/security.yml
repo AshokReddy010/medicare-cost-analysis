@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: API runtime packages (a clean install of what the image runs)
@@ -30,7 +30,7 @@ jobs:
           /tmp/audit/bin/pip install -q --upgrade pip
           /tmp/audit/bin/pip install -q ".[api]" pip-audit
           /tmp/audit/bin/pip-audit --skip-editable --progress-spinner off
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Web app production packages
@@ -48,7 +48,7 @@ jobs:
       matrix:
         language: [python, javascript-typescript]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
