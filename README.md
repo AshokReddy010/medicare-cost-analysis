@@ -35,6 +35,8 @@ _Generated from the serving database by `rxsentinel.findings`._
 
 ![Power BI overview: 8,382 prescribers flagged in 2024, $5.07bn of drug cost, 19.6× back-test lift](docs/images/powerbi-overview.jpg)
 
+*The report shows the selected year. Its 19.6× lift for 2024 rests on 4 of the top 1,000 and only the exclusions issued since; the 2020 figure above (15.1×, 15 hits) has the longest follow-up and is the headline.*
+
 ![Tableau: Mississippi selected; its flag rate climbs above the national rate after 2020](docs/images/tableau-dashboard.jpg)
 
 ## Judge this repository in five minutes
