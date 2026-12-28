@@ -38,7 +38,9 @@ updates:
       - dependency-name: vite
         versions: [">=6"]
       - dependency-name: typescript
-        versions: [">=7"]
+        versions: [">=6"]
+      - dependency-name: "@vitejs/plugin-react"
+        versions: [">=5"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
